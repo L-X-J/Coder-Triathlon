@@ -4,6 +4,7 @@ export const rates=[1,5,10,30,60]
 export const rateDefault=60
 export const smartSalary=15000
 export const rentDays=30
+export const trikeSpeed=20
 export const models={
   0:[{name:'普通电动车',rent:600},{name:'智驾电动车',rent:900}],
   2:[{name:'普通纯电轿车',rent:2800},{name:'智驾纯电轿车',rent:4500}]
@@ -23,13 +24,14 @@ export function hasAssist(s,k=s.vehicle){
 export function vehicleName(s,k=s.vehicle){
   if(k===2&&ownsCar(s))return s.origin?.model||'自有轿车'
   if(k!==2&&s.job?.loaner)return '过渡用车'
+  if(k===1)return '快递电动三轮车'
   const l=lease(s,k)
-  return l?models[k===2?2:0][l.plan].name:k===1?'站点配送车':'未租车'
+  return l?models[k][l.plan].name:'未租车'
 }
 export const carBody=s=>ownsCar(s)?s.origin?.body:hasAssist(s,2)?'crossover':'electric'
 export function topSpeed(s,k=s.vehicle,auto=false){
   if(k===2)return 52
-  if(k===1&&!lease(s,1))return 22
+  if(k===1)return trikeSpeed
   return hasAssist(s,k)?auto?25:45:50
 }
 export function rentalOffer(s,k,plan){

@@ -7,10 +7,11 @@ import {hungry} from './shift.js'
 import {hasArrow,canTurnRight} from './signals.js'
 import {destination,jobIcons,pickup,delivery,daily,time,cash,gain,HOURS} from './economy.js'
 import {hold,inSolid} from './lanes.js'
+import {parcelTask} from './parcels.js'
 import {itinerary} from './delivery-ui.js'
 import {nextPickup,earliestDue} from './delivery.js'
 import {travelLine,nextLane} from './navigator.js'
-import {arrived,approach,range,guidance} from './simulation.js'
+import {arrived,droppingOff,dropoffSeconds,approach,range,guidance} from './simulation.js'
 import {training,trainingText,courseDays,courseCost,canStartToday} from './licence.js'
 import {stageText,unpaid} from './traffic.js'
 import mapData from './hangzhou.json?url'
@@ -64,7 +65,7 @@ export function updateHud(s,d,t){
     button.setAttribute('aria-pressed',String(i===track&&!s.wrong))
   }
   set('speed','<b>'+Math.round(d.kmh)+'</b> km/h <span>'+s.config.rate+'× ▾</span>')
-  const task=j?(j.step&&j.step<j.points.length-1&&j.k===2?'接朋友':(nextPickup(j)?pickup:delivery)[j.k]):target?(stops[s.waypoint]||(target.kind==='sight'?'观景':'附近单')):'平台派单'
+  const task=j?.parcels?parcelTask(j):j?(j.step&&j.step<j.points.length-1&&j.k===2?'接朋友':(nextPickup(j)?pickup:delivery)[j.k]):target?(stops[s.waypoint]||(target.kind==='sight'?'观景':'附近单')):'平台派单'
   const due=j?earliestDue(j)-s.minute:0
   const remain=Math.sign(due)*Math.ceil(Math.abs(due))
   const count=j?.food?.length>1?(j.step+1)+'/'+j.points.length+' ':''
@@ -76,9 +77,11 @@ export function updateHud(s,d,t){
   el('mission').classList.toggle('multi',!!count)
   set('mission',target&&!offer?`<strong>${icon(j?jobIcons[j.k]:'pin')} ${count}${task} · ${target.name}</strong><small>${at?'已到达':metres(length(line))}　${j?`<span class="${remain<8?'red':''}">${remain<0?'超时 '+(-remain):(count?'最早 ':'剩余 ')+remain} 分钟</span>`:'自由探索'}</small>`:
     `<strong>${icon('phone')} ${s.minute>=HOURS?'准备收工':orderText}</strong><small>${offer?'快车 '+cash(s.orders[2].fee)+' · '+(s.hail.until>s.minute?'剩 '+Math.ceil(s.hail.until-s.minute)+' 分钟':'引导单'):wait?'原地难等 · 空驶 '+cash(s.hail.cost):'今日 '+cash(gain(s))+' / '+cash(daily(s.config))}</small>`)
-  const act=offer?'orders':target?(at?'interact':j?'orders':'map'):visit>=0?'visit-'+visit:'orders'
+  const parked=at&&droppingOff(s)
+  el('action').disabled=parked
+  const act=parked?'':offer?'orders':target?(at?'interact':j?'orders':'map'):visit>=0?'visit-'+visit:'orders'
   el('action').dataset.act=act
-  set('action',(offer?'查看快车':target?(at?task:j?'行程':'地图'):visit>=0?(stops[visit]||(destinations[visit].kind==='sight'?'观景':'附近单')):'接单')+'<kbd>E</kbd>')
+  set('action',parked?'停稳送达 '+Math.max(.1,dropoffSeconds-d.dwell).toFixed(1)+' s':(offer?'查看快车':target?(at?task:j?'行程':'地图'):visit>=0?(stops[visit]||(destinations[visit].kind==='sight'?'观景':'附近单')):'接单')+'<kbd>E</kbd>')
   const smart=hasAssist(s)
   const browse=visit>=0&&visit<spots.length||offer
   el('assist').dataset.act=target?smart?'auto':'driver':wait?'cruise':browse?'orders':'end'
@@ -87,11 +90,13 @@ export function updateHud(s,d,t){
   set('assist',target?smart?icon('route')+(d.auto?'接管智驾':'L2.9智驾')+'<kbd>空格</kbd>':'手动驾驶':wait?'去找客':browse?'接单':'收工')
   const {n,e,distance:gap}=approach(s)
   const cue=target&&!at?guidance(p,line):null
-  const need=cue&&s.vehicle===2&&gap<270?nextLane(s,line):-1
+  const curb=j?.k===2&&line.length===2&&dist(p,target)<300
+  const need=cue&&s.vehicle===2&&(gap<270||curb)?nextLane(s,line):-1
   const must=need>=0&&need!==s.lane
   const direction=need<0?'':need?'外道':'内道'
-  const guide=cue?`<div class="glass guide">${cue.metres?metres(cue.metres)+'　':''}${cue.turn}${cue.road?' · '+cue.road:''}${direction?'　<span class="'+(must?'goldtext':'green')+'">'+direction+'</span>':''}</div>`:''
   const solid=s.vehicle===2&&!s.wrong&&inSolid(e,n,gap)
+  const parking=s.wrong?'先结束逆行':s.lateral?'等变道完成':s.lane===0?(solid?'过实线后绕回外道':'请提前切到外道 · R'):'外道黄圈内停稳'
+  const guide=curb&&!at&&cue?.turn!=='掉头'?'<div class="glass guide">'+parking+'</div>':cue?`<div class="glass guide">${cue.metres?metres(cue.metres)+'　':''}${cue.turn}${cue.road?' · '+cue.road:''}${direction?'　<span class="'+(must?'goldtext':'green')+'">'+direction+'</span>':''}</div>`:''
   const lanes=el('lanes')
   lanes.classList.toggle('solid',solid)
   lanes.dataset.limit=!car?'':solid?'实线禁变道':n.edges.length>=3&&gap<215&&gap>34?'内禁右 · 外禁左':''
@@ -147,7 +152,7 @@ export function mapPanel(s,is3D){
 export function driving(s){
   const car=s.vehicle===2
   return title('驾驶设置',jobIcons[s.vehicle])+
-    `<p>${contractText(s,s.vehicle)}<br>最高 ${topSpeed(s)} km/h${!car&&hasAssist(s)?' · 智驾 25 km/h':''}　${s.weather==='雨'?'下雨了，路滑减速。':''}</p>
+    `<p>${contractText(s,s.vehicle)}<br>最高 ${topSpeed(s)} km/h${s.vehicle===0&&hasAssist(s)?' · 智驾 25 km/h':''}　${s.weather==='雨'?'下雨了，路滑减速。':''}</p>
     <div class="inset">${row('行驶方向',s.wrong?'正在逆行':'靠右行驶',s.wrong?'red':'green')}${car?row('驾驶分',s.license+' / 12'):row('头盔',s.helmet?'已戴好':'未佩戴',s.helmet?'green':'red')}</div>
     <p>${car?'内道直行或左转，外道直行或右转。按 Q / R 或点车道键提前变道。实线变道、违反禁转标志罚 ¥100 记 1 分，逆行罚 ¥200 记 3 分，闯红灯罚 ¥150 记 6 分。电子抓拍自动扣款记分。':'在绿色车道内，遇到慢车会找空位超车。按 Q 或点「超车」从左侧通过，按 R 提前靠右。路口等前车先走。逆行、闯红灯、不戴头盔可能被拦停，路边没人也可能被抓拍。'}</p>
     <p>普通红灯可让行后右转，汽车遇红色右转箭头需停车。碰撞会扣体力。</p>

@@ -1,7 +1,8 @@
 import {cents,rideQuote,choosePlan,serviceCost,fareDetails} from './fares.js'
-import {rates,rateDefault,needsRent,carOnline,carBody,assistCost,smartCharge,hasOffer,newMarket,matchRide,rentalOffer,isPeak,introRide} from './fleet.js'
+import {rates,rateDefault,trikeSpeed,needsRent,carOnline,carBody,assistCost,smartCharge,hasOffer,newMarket,matchRide,rentalOffer,isPeak,introRide} from './fleet.js'
 import {startFood,currentMeal,rememberOffer,varied,propose,choosePlan as chooseFoodPlan} from './delivery.js'
 import {labour,effort,canEat,dishes} from './shift.js'
+import {startParcels,returns,parcelStatus} from './parcels.js'
 import {rollIncident} from './incidents.js'
 import {placeVehicle} from './physics.js'
 import {startDrivingDay,nextEnergy} from './licence.js'
@@ -117,7 +118,7 @@ export function dispatch(s,nearby=null,newRide=false){
     const peak=k===2?isPeak(s.minute):rush(s.minute)
     const pricing=quote(k,loaded,batch,peak,rain,s.config.level,s.score,s.config.rate,k===2?choosePlan(intro,peak):1)
     const baseCost=roadCost(k,metres,s.config.rate)
-    const cruise=k===2?52:k===1?22:25
+    const cruise=k===2?52:k===1?trikeSpeed:25
     const travel=metres*.06/cruise*(rain?1.4:1.22)*(k===2?(peak?1.45:1.26):1.15)
     const minutes=Math.ceil((travel+[15,25,10][k])*mode.time)+(guided?6:0)
     const work=effort(k,travel+[9,17,5][k],mode.cost)
@@ -138,13 +139,17 @@ export function accept(s,k){
   if(s.lastStory[k]===scenario)scenario=(scenario+1+Math.floor(Math.random()*5))%6
   s.lastStory[k]=scenario
   refreshApproach(s,o)
-  const incident=rollIncident(s,k)
   s.firstRental=null
   s.job={...o,spent:0,saved:0,assisted:false,cruise:false,points:[...o.points],step:0,deadline:s.minute+o.minutes,tip:0,stage:'drive',distance:0,
     roll:Math.random(),scenario,
-    incident,incidentAt:.22+Math.random()*.47,
+    incident:-1,incidentAt:.22+Math.random()*.47,
     customer:Math.random()<.72,extraTime:Math.floor(Math.random()*4)}
   if(k===0)startFood(s)
+  if(k===1){
+    startParcels(s.job)
+    s.job.dispatchScore=s.score
+  }
+  s.job.incident=rollIncident(s,k)
   s.waypoint=null
   switchVehicle(s,k)
   s.hail=newMarket(s.minute)
@@ -280,6 +285,34 @@ export function handOver(s){
   s.record=result
   return o.receipt
 }
+// Keep the accepted multiplier, subsidy and quality tier when an exception
+// reduces the payable piece count. Return travel still costs time and mileage.
+export function handleParcel(s,a){
+  const j=s.job
+  if(a.reverse){
+    j.points.splice(1,2,j.points[2],j.points[1])
+    j.parcels.reverse()
+    const [depot,first,last]=j.points.map(id=>places[id])
+    const approach=j.km-j.loaded
+    j.loaded=distance(depot,first)+distance(first,last)
+    j.km=approach+j.loaded
+    j.baseCost=roadCost(1,j.km,j.rate)
+  }
+  if(!a.outcome)return
+  j.parcels[j.step-1].outcome=a.outcome
+  const back=returns(j).length
+  if(back&&j.points.length===3){
+    j.points.push(j.points[0])
+    const leg=distance(places[j.points[2]],places[j.points[0]])
+    j.km+=leg
+    j.baseCost=roadCost(1,j.km,j.rate)
+    j.returnMinutes=Math.ceil(leg*.06/trikeSpeed*(s.weather==='雨'?1.6:1.4))+2
+  }
+  if(back){
+    Object.assign(j,quote(1,j.loaded,j.batch-back,false,!!j.subsidy,s.config.level,j.dispatchScore,j.rate))
+    if(j.step===2)j.deadline+=j.returnMinutes
+  }
+}
 export function settle(s){
   const j=s.job
   const {late,loss,score,earn}=timing(s.minute,j)
@@ -293,6 +326,7 @@ export function settle(s){
   change(s,{money:-cost,label:costName(s,j.k)})
   s.done++;s.total++;s.skills[j.k]++
   const result={k:j.k,...fareDetails(j),distance:j.distance,late,loss,cost,earn,fee:j.fee,tip:j.tip,work:j.spent||0,saved:j.saved||0,assist,score,net:cents(earn-cost-assist)}
+  if(j.parcels)result.parcelStatus=parcelStatus(j)
   clearOrder(s)
   dispatch(s)
   s.record=result

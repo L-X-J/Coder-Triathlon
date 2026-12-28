@@ -1,3 +1,4 @@
+import {parcelStatus,returns} from './parcels.js'
 import {icon} from './icons.js'
 import {km,places,gateNames} from './world.js'
 import {jobNames,jobIcons,daily,costName,time,cash,rush,tier,future,bill,gain,familiar,HOURS,fixed,evening,forecast} from './economy.js'
@@ -24,7 +25,7 @@ export function help(inGame){
     <p>自有车原月薪达到 ¥15,000 才有智驾。无车可以租普通车或智驾车，30 天预付一次。外卖要租电动车，快递可以用站点配车。每笔用过智驾的订单另收 7.5%，开启期间驾驶体力消耗减少 35%。</p>
     <p>点速度表或按数字 1 到 5 随时调速。默认 60×，现实一秒走游戏一分钟。手动驾驶推荐 5× 至 10×。切到后台仍会走时，智驾会跑到下一站或等你做决定。想停下来请点暂停。点体力栏买饭，饿肚子时干活更累。</p>
     <h3>${icon('phone')} 三份工作</h3>
-    <p>${icon('meal')} 外卖取餐后还有同店加单、途中跨店单。接之前看绕路和超时风险。点行程可调整取送顺序，每份餐要先取再送，送达一单结一单。<br>${icon('box')} 快递按片区计件，装车后连送两站。<br>${icon('car')} 网约车按载客里程和起步价计费，空驶接人也算成本。每单先扣平台服务费，再加补贴。特惠价低至 ¥1.20/km，普通快车和返佣单另计，都是模拟报价。首单后开车巡游找客，原地等单成功率低，早、中、晚高峰机会更多。</p>
+    <p>${icon('meal')} 外卖取餐后还有同店加单、途中跨店单。接之前看绕路和超时风险。点行程可调整取送顺序，每份餐要先取再送，送达一单结一单。<br>${icon('box')} 快递开站点三轮车，分区扫码装车，两站逐批交付。未投妥和拒收件带回网点，不计派费。<br>${icon('car')} 网约车在外道黄圈停稳接人，终点停稳 1.5 秒自动送达。按载客里程和起步价计费，空驶接人也算成本。每单先扣平台服务费，再加补贴。特惠价低至 ¥1.20/km，普通快车和返佣单另计，都是模拟报价。首单后开车巡游找客，原地等单成功率低，早、中、晚高峰机会更多。</p>
     <p>实际跑单时，参考价连同补贴、服务分和难度调整，乘以接单时的时间倍率。油电成本也按里程和倍率估算。账单、罚款、打赏按标注金额算。超时扣钱扣服务分。按流程进门，以后再来可以更快通行。同一工种亲手完成 3 趟后，可在接单页连续跑熟线。</p>
     <h3>${icon('clock')} 留意红灯和账单</h3>
     <p>点「驾驶」切换头盔（H）和逆行（L）。骑车闯红灯、逆行、不戴头盔可能被抓，现场处理占用 20 分钟。服务分低于 70 会降低单价。</p>
@@ -41,7 +42,7 @@ function fare(o){
       (f.adjustment?' · 调整 '+cash(f.adjustment):'')+'<br>司机到手 '+cash(o.price)+' × '+o.rate+' 倍'+(Number.isFinite(o.km)?' · 接客空驶 '+km(Math.max(0,o.km-o.loaded))+' km':'')
   }
   if(o.legacy)return '旧版已接单，保留原报酬'
-  const unit=o.k===0?'外卖 '+cash(o.base)+'/单':o.k===1?cash(o.base)+'/件 × '+o.batch:cash(o.base)+'/km × '+(o.loaded/1000).toFixed(2)+' km'+(o.loaded*o.base<7000?' · 保底 ¥7':'')
+  const unit=o.k===0?'外卖 '+cash(o.base)+'/单':o.k===1?cash(o.base)+'/件 × '+(o.batch-(o.parcels?returns(o).length:0)):cash(o.base)+'/km × '+(o.loaded/1000).toFixed(2)+' km'+(o.loaded*o.base<7000?' · 保底 ¥7':'')
   return unit+(o.subsidy?' · 补 '+cash(o.subsidy):'')+(o.real!==o.price?' · 经调整':'')+'　'+cash(o.price)+' × '+o.rate
 }
 const expectedNet=j=>cash(j.fee+j.tip-j.baseCost-(j.assisted?assistCost(j):0))
@@ -64,7 +65,7 @@ export function updateTrip(s){
 export function orders(s){
   const active=s.job
   if(active?.food)return deliveryTrip(s)
-  if(active)return title('当前行程',jobIcons[active.k])+`<p>${active.points.map(id=>places[id].name).join(' → ')}</p><small>${fare(active)}</small><div class="inset">${row('预计报酬',cash(active.fee+active.tip))}${row('限时送达',time(active.deadline))}${row('预计运营成本',cash(active.baseCost))}${assistNote(s,active)}${row('预计净赚','<span id="expectedNet">'+expectedNet(active)+'</span>','green')}${row('实跑里程','<span id="tripProgress">'+km(active.distance)+' km</span>')}${row('当前车辆',contractText(s,active.k))}</div><p>主动取消将扣除 5 点服务分和 ¥4 调度费。</p>`+
+  if(active)return title('当前行程',jobIcons[active.k])+`<p>${active.points.map(id=>places[id].name).join(' → ')}</p><small>${fare(active)}</small>${active.parcels?'<p>'+parcelStatus(active)+'</p>':''}<div class="inset">${row('预计报酬',cash(active.fee+active.tip))}${row('限时送达',time(active.deadline))}${row('预计运营成本',cash(active.baseCost))}${assistNote(s,active)}${row('预计净赚','<span id="expectedNet">'+expectedNet(active)+'</span>','green')}${row('实跑里程','<span id="tripProgress">'+km(active.distance)+' km</span>')}${row('当前车辆',contractText(s,active.k))}</div><p>主动取消将扣除 5 点服务分和 ¥4 调度费。</p>`+
     actions(btn('cancel','取消订单')+btn('close','继续行程','gold'),true)
   const list=s.orders.map(o=>{
     const k=o.k,p=places[o.points[1]]
@@ -141,6 +142,7 @@ export function result(s,msg=''){
   msg=msg||a.msg||''
   return title(a.food?.length>1?a.food.length+' 单送达 · '+a.food.filter(o=>!o.receipt.late).length+' 单准时':a.late?'超时 '+a.late+' 分钟':'准时完成！',jobIcons[a.k],'')+
     receipts(a)+
+    (a.parcelStatus?'<p>'+a.parcelStatus+'</p>':'')+
     (msg?'<p class="dim">'+msg+'</p>':'')+
     (s.origin&&s.skills[a.k]===(a.food?.length||1)?'<p>'+firstShift(s,a.k)+'</p>':'')+
     (a.fare?'<p class="dim">'+fare(a)+' · 实跑 '+km(a.distance)+' km</p>':'')+

@@ -5,17 +5,19 @@ import './shift.css'
 import {assistCost,hasAssist,rates,needsRent,hasOffer,matchRide,carOnline} from './fleet.js'
 import {dishes,hungry} from './shift.js'
 import {collectMeal,currentMeal,carriedMeal,focusMeal,prioritise,nextPickup,readyDelay,dueOffer} from './delivery.js'
+import {incidentDue} from './incidents.js'
+import {parcelDialog} from './parcels.js'
 import {deliveryOffer} from './delivery-ui.js'
 import * as storage from './storage.js'
 import {watchPage} from './background.js'
 import {icon} from './icons.js'
 import * as audio from './audio.js'
 import {dist,spots,stops,destinations,sights,places,distance,signalClock,district,nearest,metres} from './world.js'
-import {fresh,dispatch,accept,change,settle,offerDelivery,decideDelivery,handOver,closeDay,nextDay,destination,jobNames,jobIcons,
+import {fresh,dispatch,accept,change,settle,handleParcel,offerDelivery,decideDelivery,handOver,closeDay,nextDay,destination,jobNames,jobIcons,
   cash,time,modes,HOURS,repeatJobs,chooseVehicle,rent,eat,setRate,updateShift,releaseOrder,refreshApproaches} from './economy.js'
 import {story,parcel,kitchen,gate,extraStop,stack,incident,ready} from './stories.js'
 import {ensureTraffic} from './flow.js'
-import {newDrive,drive,arrived,autopilot,range,selectLane,toggleWrong} from './simulation.js'
+import {newDrive,drive,arrived,droppingOff,waitForDropoff,autopilot,range,selectLane,toggleWrong} from './simulation.js'
 import {mapView} from './map.js'
 import {enrol,trainingText} from './licence.js'
 import {unpaid,payTickets} from './traffic.js'
@@ -449,6 +451,7 @@ function use(i){
   if(i===3){s.visit.push(3);spend({min:15,energy:12,score:2},'体力 +12 · 服务分 +2')}
 }
 function eventData(){
+  if(s.job.parcels&&s.job.stage!=='incident')return parcelDialog(s)
   return {story,gate,kitchen,parcel,stack,incident}[s.job.stage](s)
 }
 function eventMeal(j){
@@ -511,7 +514,8 @@ function nextStop(msg){
     show('result',ui.result(s,msg))
     audio.sound(s.record.late?'fine':'paid')
   }else{
-    save();close();toast(msg+' 下一站去'+destination(s).name+'。')
+    const next=j.parcels&&j.step===3?' 回'+destination(s).name+'交异常件。':' 下一站去'+destination(s).name+'。'
+    save();close();toast(msg+next)
   }
 }
 function answer(i){
@@ -544,17 +548,23 @@ function answer(i){
   }
   j.tip+=a.tip||0
   if(o){
+    if(a.meet)o.meet=true
     o.tip+=a.tip||0
     o.deadline+=a.extend||0
     j.deadline=currentMeal(j).deadline
   }else j.deadline+=a.extend||0
-  if(j.stage==='incident'){
+  if(j.parcels&&j.stage!=='incident'){
+    if(a.contact){stage('story');return}
+    handleParcel(s,a)
+    nextStop(a.after)
+  }else if(j.stage==='incident'){
     j.stage='drive'
     save();close();toast(a.after)
   }else if(j.stage==='gate'){
-    if(!a.sneak&&!s.known.includes(destination(s).id))s.known.push(destination(s).id)
+    if(!a.sneak&&!o?.meet&&!s.known.includes(destination(s).id))s.known.push(destination(s).id)
     j.gateText=a.after
-    if(j.customer||a.sneak)stage('story')
+    if(a.delivered)nextStop(a.after)
+    else if(j.customer||a.sneak)stage('story')
     else nextStop(a.after+' 送到门口了，顾客说了声谢谢。')
   }else{
     if(!j.k&&!j.food&&j.stage==='story'){
@@ -572,9 +582,10 @@ function changeNextStop(index){
   toast('改走 '+destination(s).name+'，其他单的时限不变。')
 }
 function interact(){
-  if(!arrived(s))return
+  if(!arrived(s)||droppingOff(s)||s.job?.k===2&&(d.velocity||d.moved))return
   const j=s.job
   if(!j){visit(s.waypoint);return}
+  if(j.parcels){stage('parcel');return}
   if(nextPickup(j)){
     if(!j.k){
       if(j.food?readyDelay(s,currentMeal(j)):j.slow)stage('kitchen')
@@ -585,9 +596,9 @@ function interact(){
   }else if(!j.k)stage('gate')
   else if(j.k===1&&j.step===1&&j.customer)stage('story')
   else if(j.k===2&&j.step<j.points.length-1){change(s,{min:3});nextStop('朋友上车了，系好安全带再出发。')}
-  else{
-    change(s,{min:j.k===1?7:2})
-    nextStop(j.k===1?(j.step===1?'这栋楼的都签收了，还剩最后一站。':'最后一件也送到了，后箱总算空了。'):'“师傅，靠边就行。手机拿了，谢谢啊！”')
+  else if(j.k===1){
+    change(s,{min:7})
+    nextStop(j.step===1?'这栋楼的都签收了，还剩最后一站。':'最后一件也送到了，后箱总算空了。')
   }
 }
 function tripTip(first=false){
@@ -900,7 +911,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyL')doAction('lane')
   if(e.code==='KeyQ')doAction('shift-0')
   if(e.code==='KeyR')doAction('shift-1')
-  if(e.code==='KeyE')doAction(el('action').dataset.act)
+  if(e.code==='KeyE')doAction(s.job&&arrived(s)?'interact':el('action').dataset.act)
   if(e.code==='Space'){e.preventDefault();toggleAuto()}
 })
 addEventListener('keyup',e=>{delete d.keys[e.code]})
@@ -921,6 +932,9 @@ function bindStick(){
   stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);d.pointer=e.pointerId;move(e)}
   stick.onpointermove=move
   stick.onlostpointercapture=()=>{d.pointer=null;d.stick={x:0,y:0};nub.style.transform=''}
+}
+function arrivalTip(){
+  toast(droppingOff(s)?'已靠边 · 停稳 1.5 秒自动送达':'已到达 '+destination(s).name+' · 请互动',2400)
 }
 const canRunAway=()=>playing&&!preview&&s&&touring===null&&(!screen||live())&&!s.stop&&!arrived(s)
 function saveAway(){
@@ -954,7 +968,7 @@ watchPage({
     if(!playing||preview||!s||touring!==null)return
     view.draw(s,clock,false,d)
     renderUI()
-    if(!screen&&arrived(s))toast('已到达 '+destination(s).name+' · 请互动')
+    if(!screen&&arrived(s))arrivalTip()
     saveAway()
   }
 })
@@ -973,6 +987,10 @@ function advanceStreet(dt,away=false,parked=false){
     const event=drive(d,s,signalClock(s),step)
     if(updateShift(s,d.seconds,d.metres,d.assisting))matched=true
     remaining-=step
+    if(!away&&s.minute<1410&&waitForDropoff(s,d,step)&&!event){
+      nextStop('车停稳了，乘客拿好随身物品下了车。')
+      return
+    }
     if(!event&&d.assisting&&!d.auto&&arrived(s))break
     if(event){
       audio.sound(s.stop?'whistle':event.collision?'impact':'fine');save()
@@ -997,7 +1015,8 @@ function advanceStreet(dt,away=false,parked=false){
   }else if(!empty&&hungry(s))toast('肚子开始叫了，点左上角的体力栏吃饭。',3300)
   const job=s.job
   if(!arrived(s)&&offerOnRoute())return
-  if(job&&job.step&&job.incident>=0&&job.distance>=job.incidentDistance&&!arrived(s)&&(!job.food||carriedMeal(job))){
+  if(incidentDue(s)&&!arrived(s)){
+    s.lastIncident[job.k]=job.incident
     job.encounter=job.incident
     job.incident=-1
     stage('incident');audio.sound('alert')
@@ -1005,10 +1024,11 @@ function advanceStreet(dt,away=false,parked=false){
   }
   const at=arrived(s)
   if(at&&!d.near){
-    if(!away&&screen)updatePanel()
+    if(screen&&droppingOff(s))hide()
+    else if(!away&&screen)updatePanel()
     save()
     audio.sound('arrive')
-    toast('已到达 '+destination(s).name+' · 请互动',2400)
+    arrivalTip()
   }
   d.near=at
   if(!s.job&&(s.minute>=s.interval||dist(s.player,s.dispatchOrigin)>1100)){

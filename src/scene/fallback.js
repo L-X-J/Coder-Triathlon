@@ -3,8 +3,8 @@ import {roadMap} from '../map.js'
 import frontages from './fronts.json' with {type:'json'}
 import {places,blocks,dist,roads,signaled,light,signalClock,along} from '../world.js'
 import {destination} from '../economy.js'
-import {lanes,bikeCentre,divider,shoulder,roadHalf,hold,incoming,pointAt,solidStart,npcPose,playerPose} from '../lanes.js'
-import {laneGuide} from '../navigator.js'
+import {curbPoint,curbRadius,lanes,bikeCentre,divider,shoulder,roadHalf,hold,incoming,pointAt,solidStart,npcPose,playerPose} from '../lanes.js'
+import {laneGuide,travelLine} from '../navigator.js'
 
 function streets(c,s,k){
   const near=roads.filter(e=>Math.abs(e.a.x-s.player.x)<e.length+innerWidth/k&&Math.abs(e.a.y-s.player.y)<e.length+innerHeight/k)
@@ -44,13 +44,24 @@ function streets(c,s,k){
     }
   }
 }
-function vehicle(c,p,bike,color,braking,main=false,helmet=true){
+function vehicle(c,p,bike,color,braking,main=false,helmet=true,parcel=false){
   c.save();c.translate(p.x,p.y);c.rotate(p.angle)
   if(bike)c.scale(.644,.644)
   const w=bike?4.6:6.9,l=bike?12:14.7
   const box=(x,y,b,h,fill)=>{c.fillStyle=fill;c.fillRect(x,y,b,h)}
   box(-l/2-.4,-w/2+.7,l+.6,w,'#0c1828a8')
-  if(bike){
+  if(parcel){
+    box(-6.6,-2.65,8.1,5.3,'#f8f9f5')
+    for(const side of [-1,1]){
+      box(-4.9,side*2.52-.39,2.6,.78,'#101927')
+      box(-6.6,side*2.12-.2,.4,.48,'#e33335')
+      box(-6.1,side*1.93-.1,7,.2,'#b3c3c9')
+    }
+    box(-6.1,-.52,7,1.04,color)
+    box(1.6,-2.28,3.87,4.56,'#ffffff')
+    box(5.3,-2.15,.78,4.3,'#72b0c2')
+    box(6.08,-.55,1,1.1,'#101927')
+  }else if(bike){
     box(-6,-.8,11.8,1.6,'#101927')
     box(-5.5,-2.2,4,4.4,color)
     box(-1,-1.6,4,3.2,color)
@@ -107,10 +118,15 @@ export function fallback(canvas){
       c.beginPath()
       for(const u of laneGuide(s,d,goal))c.lineTo(u.x,u.y)
       c.setLineDash([7,3]);c.lineWidth=1.75;c.strokeStyle='#6affd7';c.stroke();c.setLineDash([])
+      if(s.job?.k===2){
+        const pad=curbPoint(s,goal,travelLine(s,d,goal))
+        c.beginPath();c.arc(pad.x,pad.y,curbRadius,0,Math.PI*2)
+        c.strokeStyle='#ffc546';c.lineWidth=.85;c.stroke()
+      }
     }
     const paints=['#ffdd8b','#73a0d1','#d45444','#b7c3d8','#e5e2cd']
     for(const v of s.flow?.cars||[])vehicle(c,npcPose(v),v.lane===2,paints[v.id%paints.length],v.braking)
-    vehicle(c,p,s.vehicle!==2,['#ffb129','#398fe5','#16bfad'][s.vehicle],false,true,s.helmet)
+    vehicle(c,p,s.vehicle!==2,['#ffb129','#398fe5','#16bfad'][s.vehicle],false,true,s.helmet,s.vehicle===1)
     c.restore()
     for(const q of places){
       if(dist(p,q)>800)continue

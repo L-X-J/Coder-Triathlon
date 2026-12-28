@@ -2,6 +2,7 @@ import {validFlow,validTurn} from './flow.js'
 import {validLicence} from './licence.js'
 import {rates,validFleet,newMarket,hasAssist} from './fleet.js'
 import {validIncident} from './incidents.js'
+import {validParcels} from './parcels.js'
 import {validFood} from './delivery.js'
 import {validOrigin} from './origin.js'
 import {onRoad,roads,nodes,along,offset,places,destinations,spawn,distance,dist,nearest} from './world.js'
@@ -97,7 +98,7 @@ export function read(){
     restoreFork(s)
     if(s.version===2)addFleet(s)
     const order=o=>[0,1,2].includes(o.k)&&o.points.length>=2&&o.points.every(id=>!!places[id])
-    if(s.version!==3||!validFleet(s)||!validShift(s)||!validLicence(s)||!validOrigin(s.origin)||!validFood(s)||
+    if(s.version!==3||!validFleet(s)||!validShift(s)||!validLicence(s)||!validOrigin(s.origin)||!validFood(s)||!validParcels(s.job)||
       (s.origin?.step&&(s.day!==1||s.job||s.stop||s.summary||s.ended||s.record))||
       !rates.includes(s.config.rate)||!Number.isFinite(s.player.angle)||
       !onRoad(s.player)||!modes[s.config.level]||!Number.isFinite(s.balance)||

@@ -23,7 +23,7 @@ export function rental(s,k,take=false){
 export function contractText(s,k){
   const title=escapeText(vehicleName(s,k))
   if(needsRent(s,k))return k===2?'无车 · 先租车':'需租电动车'
-  return title+(hasAssist(s,k)?' · L2.9智驾':' · 手动')+(lease(s,k)?' · 剩 '+termLeft(s,k)+' 天':'')
+  return title+(hasAssist(s,k)?' · L2.9智驾':' · 手动')+(lease(s,k)&&(k!==1||hasAssist(s,k))?' · 剩 '+termLeft(s,k)+' 天':'')
 }
 export function garage(s){
   const item=k=>{
@@ -35,8 +35,8 @@ export function garage(s){
       k===2&&!s.license?'已停运　'+detail:detail,!!s.job||s.vehicle===k||k===2&&!s.license)
   }
   return title('我的车辆','car')+'<p>现金 '+cash(s.balance)+'　·　第 '+s.day+' 天</p>'+
-    item(2)+item(0)+(lease(s,0)?'':item(1))+
-    '<p class="dim">'+(s.job?'这趟结束后可以换车。':'点选车辆即可上路。')+'没租电动车时，快递站免费提供一辆 22 km/h 的配送车。有租车时，外卖和快递共用电动车。</p>'+
+    item(2)+item(0)+item(1)+
+    '<p class="dim">'+(s.job?'这趟结束后可以换车。':'点选车辆即可上路。')+'快递站免费提供厢式电动三轮车，最高 20 km/h。租用智驾电动车期间，三轮车也能使用智驾。</p>'+
     (ownsCar(s)?'<small>原月薪达到 ¥15,000 的自有汽车配备 L2.9智驾。租车按所选车型决定。</small>':'')+
     actions(btn('orders','查看派单','','phone')+btn('close','返回街头','gold'),true)
 }

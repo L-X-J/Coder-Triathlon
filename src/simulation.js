@@ -3,7 +3,7 @@ import {topSpeed,hasAssist} from './fleet.js'
 import {canTurnRight,rightOnRed,hasArrow} from './signals.js'
 import {destination,change} from './economy.js'
 import {inspect,roadCheck} from './traffic.js'
-import {approach,hold,curve,divider,incoming,inSolid,lanes,link,makeTurn,outgoing,pointAt,signedTurn,solidStart,turnLane} from './lanes.js'
+import {approach,hold,curve,curbRadius,divider,incoming,inSolid,lanes,link,makeTurn,outgoing,pointAt,signedTurn,solidStart,turnLane} from './lanes.js'
 import {ensureTraffic,tickTraffic} from './flow.js'
 import {driver,body,clearLane,contact,headway,planMotion,sweep,trafficBodies,retreat} from './physics.js'
 import {planRoute} from './navigator.js'
@@ -13,10 +13,22 @@ export {approach}
 export const range=35
 export function arrived(s){
   const dest=destination(s)
-  return !!dest&&dist(s.player,dest)<=range&&(!s.turn||dist(s.player,dest)<8)
+  if(!dest)return false
+  if(s.job?.k===2)return s.vehicle===2&&s.lane===1&&!s.wrong&&!s.lateral&&!s.turn&&
+    nearest(s.player)===nearest(dest)&&dist(s.player,dest)<=curbRadius
+  return dist(s.player,dest)<=range&&(!s.turn||dist(s.player,dest)<8)
+}
+export const dropoffSeconds=1.5
+export const droppingOff=s=>s.job?.k===2&&s.job.stage==='drive'&&s.job.step===s.job.points.length-1
+export function waitForDropoff(s,d,dt){
+  // Only stationary foreground frames count. This timer belongs to the
+  // driver, never to the accelerated city clock or a persisted trip.
+  if(!droppingOff(s)||!arrived(s)||d.velocity||d.moved)d.dwell=0
+  else d.dwell+=dt
+  return d.dwell>=dropoffSeconds-1e-9
 }
 export function newDrive(){
-  return {auto:false,assisting:false,held:false,path:[],moved:false,stopped:false,near:false,keys:{},stick:{x:0,y:0},pointer:null,
+  return {auto:false,dwell:0,assisting:false,held:false,path:[],moved:false,stopped:false,near:false,keys:{},stick:{x:0,y:0},pointer:null,
     kmh:0,velocity:0,turn:0,yaw:0,reason:'',waiting:0,recover:0,reroute:0}
 }
 export function autopilot(d,s){
@@ -93,7 +105,8 @@ export function selectLane(s,d,lane){
 function orient(d,s,stick,a,all){
   if(s.turn)return a
   const e=a.e,p=s.player
-  if(d.auto)while(d.path.length&&dist(p,d.path[0])<.001)d.path.shift()
+  if(d.auto)while(d.path.length>1&&dist(p,d.path[0])<.001)d.path.shift()
+  if(d.auto&&s.job?.k===2&&d.path.length===1&&(s.lateral||dist(p,d.path[0])<.001)&&!s.wrong)return a
   const aim=d.auto?d.path[0]:stick
   if(!aim)return
   const dot=d.auto?(aim.x-p.x)*e.dx+(aim.y-p.y)*e.dy:stick.x*e.dx+stick.y*e.dy
@@ -129,8 +142,9 @@ function reroute(d,s,closed=null){
   if(path.some((p,i)=>p!==d.path[i]))d.reroute=20
   d.path=path
 }
-function departureLane(d,a,out){
+function departureLane(s,d,a,out){
   if(!d.auto||a.lane===2||!out)return a.lane
+  if(s.job?.k===2&&d.path.length===2)return 1
   const n=d.path[1]
   if(!n?.edges||out.length>curve+solidStart(out,n)+28)return a.lane
   const need=turnLane(out,n,link(n,d.path[2]))
@@ -211,7 +225,7 @@ function advance(d,s,t,dt,stick,limitKph){
   if(d.auto?d.path[0]===cross:stick){
     const out=findExit(s,d,initial,stick)
     initial.next=out?.id
-    initial.exitLane=departureLane(d,initial,out)
+    initial.exitLane=departureLane(s,d,initial,out)
     // Side-by-side riders can arrive at exactly the same stop line. The
     // passing rider gets the tie, but never cuts off a rider already ahead.
     const first=!s.pass||!s.flow.cars.some(v=>v.lane===2&&v.edge===initial.e.id&&v.dir===initial.dir&&v.u>initial.u+.01)
@@ -246,10 +260,19 @@ function advance(d,s,t,dt,stick,limitKph){
   let a=orient(d,s,stick,initial,all)
   if(!a)return wait(d,'yield')
   all[0]=a
+  if(d.auto&&s.job?.k===2&&arrived(s)){
+    d.auto=false
+    return wait(d,'')
+  }
   const {e,dir}=a,n=incoming(e,dir),gap=e.length-a.u
   const signal=signaled(n)&&light(n,t).h!==e.h
   let out=findExit(s,d,a,stick)
   if(d.auto&&s.redEntry&&signal&&!s.redEntry.crossed&&!rightOnRed(n,e,out,a.lane===2))return wait(d,'red')
+  const parking=d.auto&&s.job?.k===2&&!out&&d.path.length===1
+  if(parking&&!s.turn&&!s.lateral&&a.lane!==1){
+    if(!beginShift(s,a,1,all))return wait(d,'merge')
+    all[0]=a=driver(s,d.velocity)
+  }
   if(d.auto&&s.vehicle===2&&!s.turn&&!s.lateral&&out){
     const required=turnLane(e,n,out)
     if(required>=0&&required!==a.lane){
@@ -265,7 +288,7 @@ function advance(d,s,t,dt,stick,limitKph){
     }
   }
   if(a.lane===2)all[0]=a=passStep(s,a,all,dt,limitKph/3.6)
-  a.exitLane=departureLane(d,a,out)
+  a.exitLane=departureLane(s,d,a,out)
   // Manual input can disregard a light, but never reserve the same
   // crossing as a car already turning across the rider's path.
   const limit=headway(a,all,out,t,!d.auto)
@@ -275,7 +298,7 @@ function advance(d,s,t,dt,stick,limitKph){
   // over a short real-time ramp. Traffic dynamics keep using game seconds.
   a.throttle=1/Math.max(1,s.config.rate/(d.auto?31:9))
   const motion=planMotion(a,limit,dt,max,s.weather==='雨')
-  const toGoal=d.auto&&!out&&d.path.length?dist(s.player,d.path[0]):Infinity
+  const toGoal=d.auto&&!out&&d.path.length&&!(parking&&s.lateral)?dist(s.player,d.path[0]):Infinity
   const amount=Math.min(motion.step,toGoal)
   const shift=s.lateral
   const target=lanes[a.lane]

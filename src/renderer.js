@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {dist,roads,nodes,clamp,signalClock,nearest,along,signaled,light,police,home} from './world.js'
-import {hold,playerPose} from './lanes.js'
-import {laneGuide} from './navigator.js'
+import {hold,playerPose,curbPoint,curbRadius} from './lanes.js'
+import {laneGuide,travelLine} from './navigator.js'
 import {hasArrow} from './signals.js'
 import {arrived} from './simulation.js'
 import {laneBoard,makeSignals} from './scene/signs.js'
@@ -88,12 +88,13 @@ function navigation(scene){
       last=goal
     }
     const line=laneGuide(s,drive,goal)
-    const end=line.at(-1)
-    const target=end&&dist(end,goal)<36?end:goal
+    const end=line.at(-1)??playerPose(s)
+    const curb=s.job?.k===2
+    const target=curb?curbPoint(s,goal,travelLine(s,drive,goal)):dist(end,goal)<36?end:goal
     const distance=dist(goal,s.player)
     const at=arrived(s)
     pad.position.set(target.x,.26,target.y)
-    pad.scale.setScalar(.5+.5*T.MathUtils.smoothstep(distance,20,135))
+    pad.scale.setScalar(curb?curbRadius/16:.5+.5*T.MathUtils.smoothstep(distance,20,135))
     label.visible=distance>110
     arrow.visible=!at
     arrow.position.y=19+Math.sin(t*4)*1.35

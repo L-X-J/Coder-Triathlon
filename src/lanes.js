@@ -48,6 +48,14 @@ export function approach(s){
   const p=s.player,e=nearest(p),dir=signOf(p,e)
   return {e,dir,n:incoming(e,dir),distance:e.length-forwardU(p,e,dir),forward:dir>0}
 }
+// Passenger stops use the outer lane of the approach, even when the
+// driver is still in the inside lane. The street graph stores centrelines.
+export const curbRadius=8
+export function curbPoint(s,goal,line){
+  const e=nearest(goal)
+  const dir=e===nearest(s.player)?signOf(s.player,e):outgoing(e,line.at(-2))
+  return pointAt(e,dir,forwardU(goal,e,dir),lanes[1])
+}
 export function driverSide(s){
   const side=lanes[laneOf(s)],l=s.lateral
   if(s.wrong)return -side

@@ -100,7 +100,7 @@ export function travelLine(s,d,goal){
 export function nextLane(s,line){
   const {e,n}=approach(s)
   const next=line[1]===n?link(n,line[2]):null
-  return next?turnLane(e,n,next):-1
+  return next?turnLane(e,n,next):s.job?.k===2&&line.length===2?1:-1
 }
 
 // A single offset guide is shared by WebGL and the lightweight canvas view.
@@ -116,9 +116,9 @@ export function laneGuide(s,d,goal,range=1500){
     const dir=(b.x-a.x)*e.dx+(b.y-a.y)*e.dy>0?1:-1
     const out=b.edges?link(b,line[i+1]):null
     const need=out&&s.vehicle===2?turnLane(e,b,out):-1
-    const desired=need<0?side:lanes[need]
+    const desired=!out&&s.job?.k===2?lanes[1]:need<0?side:lanes[need]
     const exit=line[i+1]
-    const transfer=out&&s.vehicle===2&&exit?.edges&&out.length<=curve+solidStart(out,exit)+28?
+    const transfer=out&&s.job?.k===2&&exit===goal?1:out&&s.vehicle===2&&exit?.edges&&out.length<=curve+solidStart(out,exit)+28?
       turnLane(out,exit,link(exit,line[i+2])):-1
     const next=out?makeTurn(e,b,out,desired,transfer<0?desired:lanes[transfer]):null
     const start=forwardU(a,e,dir),count=Math.ceil(length/8)

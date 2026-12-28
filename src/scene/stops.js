@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {box,drum,bar,bake} from './shapes.js'
+import {foodType} from '../delivery.js'
 
 // Local units match the enlarged vehicles. The road is in front (+Z).
 // These details are merged with the entrance to avoid a draw per parcel.
@@ -71,7 +72,19 @@ function metro(g){
     bar(g,0x57626b,[x,4.8,12],[x,3.28,19.6],.23)
   }
 }
-function kitchen(g,id){
+const themes={
+  drink:[['#176652',0xdde5cb],['#21466d',0xd8e6e4],['#5c3930',0xf4d3a2]],
+  noodle:[['#9f361d',0xf8dbab],['#243f4e',0xf1dec1],['#624134',0xf1e9d6]],
+  meal:[['#a03427',0xecc9a0],['#88482b',0xffedc0],['#24463c',0xe6ede2]],
+  snack:[['#a74d19',0xffedbe],['#ac4151',0xfbe1cc],['#8c3222',0xfff0d4]]
+}
+export function shopStyle(p){
+  if(p.kind!=='food')return null
+  const kind=foodType(p),n=p.id%3
+  const [sign,wall]=themes[kind][n]
+  return {kind,sign,wall,n,trim:parseInt(sign.slice(1),16)}
+}
+function kitchen(g,id,style){
   box(g,0x5c3624,0,2.12,15.42,11.85,4.43,1.83)
   box(g,0xbf8f58,0,4.46,15.26,12.67,.44,2.77)
   for(let i=0;i<3;i++){
@@ -79,21 +92,35 @@ function kitchen(g,id){
     box(g,0xffedc4,x,5.43,15.26,2.55,1.48,1.48)
     box(g,0xa03121,x,5.5,16.03,1.15,.61,.09)
   }
-  for(let j=0;j<3;j++){
+  if(style.kind==='drink'){
+    box(g,0xd9b978,12,2.14,16,9.75,4.47,2.72)
+    for(let j=0;j<5;j++){
+      const x=8+j*1.86
+      drum(g,0xecd9ad,x,5.19,16,.66,.48,1.57,10)
+      drum(g,style.trim,x,5.98,16,.714,.714,.158,10)
+      bar(g,0xffffff,[x,5.94,16],[x+.15,6.7,16],.07)
+    }
+  }else if(style.kind==='snack'){
+    box(g,0x9b6743,12,2.72,16,9,5.22,2.93)
+    for(let j=0;j<3;j++){
+      box(g,0x533c32,12,1.08+1.63*j,17.51,8.27,1.39,.52)
+      for(let i=0;i<4;i++)drum(g,0xf9c887,9+i*2,1.01+1.63*j,17.93,.44,.73,.82,9)
+    }
+  }else for(let j=0;j<3;j++){
     const x=10.45+j*2.53
-    drum(g,0xc79151,x,2,16,1.26,1.18,3.68,12)
-    drum(g,0xeab46a,x,3.88,16,1.4,1.39,.32,12)
+    drum(g,style.kind==='meal'?0x849999:0xc79151,x,2,16,1.26,1.18,3.68,12)
+    drum(g,style.kind==='meal'?0xe6e2d1:0xeab46a,x,3.88,16,1.4,1.39,.32,12)
   }
   box(g,0x86442c,-10,2.73,18,5.2,5.54,.55)
   box(g,0x1b3737,-10,2.74,18.34,4.51,4.93,.18)
   for(let i=0;i<4;i++)box(g,i===0?0xffc168:0xe1dbae,-10,4.29-i,18.49,3.36-((id+i)%3)*.36,.16,.11)
 }
 const colors={metro:'#172b3d',home:'#103e46',food:'#9d351e',depot:'#224972',flat:'#285050',office:'#21414a',shop:'#553c32'}
-function nameplate(p){
+export function nameplate(p,style){
   const canvas=document.createElement('canvas')
   canvas.width=512;canvas.height=64
   const c=canvas.getContext('2d')
-  c.fillStyle=colors[p.kind]
+  c.fillStyle=style?.sign||colors[p.kind]
   c.fillRect(0,0,512,64)
   const metro=p.kind==='metro'
   c.fillStyle=metro?'#cd332d':'#eec37a'
@@ -102,16 +129,16 @@ function nameplate(p){
   c.fillStyle='#fffae5'
   c.font='bold 42px "PingFang SC",sans-serif'
   c.textAlign='center';c.textBaseline='middle'
-  c.fillText(metro?'地铁   '+p.name+'    ↓':p.kind==='home'?'南山路 · 骑手补给站':[...p.name].join('  '),256,32)
+  c.fillText(metro?'地铁   '+p.name+'    ↓':p.kind==='home'?'南山路 · 骑手补给站':[...p.name].join('  '),256,32,496)
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
   const sign=new T.Mesh(new T.PlaneGeometry(metro?35:42,3.94),new T.MeshBasicMaterial({map}))
   sign.position.set(0,metro?11.6:12,14.65)
   return sign
 }
-export function finishStop(g,p){
+export function finishStop(g,p,style){
   if(p.kind==='metro')metro(g)
-  if(p.kind==='food')kitchen(g,p.id)
+  if(p.kind==='food')kitchen(g,p.id,style)
   if(['depot','home'].includes(p.kind))riderStop(g,p.kind==='home')
   if(p.kind==='office'){
     for(let i=-2;i<=2;i++)box(g,0xe8d7b7,i*7.6,4.8,17.4,1.1,9.52,1.1)
@@ -121,7 +148,5 @@ export function finishStop(g,p){
       box(g,0x426d4d,side*15.5,2.78,20,5.81,1.46,2.37)
     }
   }
-  const model=bake(g)
-  if(p.kind!=='park')model.add(nameplate(p))
-  return model
+  return bake(g)
 }

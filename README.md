@@ -8,7 +8,7 @@
 
 ## 在杭州过 30 天
 
-- **送外卖**。等出餐、拼顺路单、过门禁。两份餐各有送达时间，先取哪一份、先送哪一家都由你决定。
+- **送外卖**。等出餐、拼顺路单、过门禁。高峰期最多同时跑三单。看绕路里程和各单时限，决定要不要接、先去哪家取、先给谁送。
 - **送快递**。没钱租车时，可以先借站点的配送车。核对面单，安排两站派件，遇到收件人失联再决定怎么办。
 - **开网约车**。高峰去哪里找客，平峰要不要空驶，乘客临时加途经点接不接，都影响当天的收入。
 - **回家结账**。吃饭、休息、还贷、陪家人，也可以抽时间去滨江找工作。撑过 30 天后能继续下个月，接受录用也能结束本局。
@@ -17,7 +17,7 @@
 
 ## 第一次上路
 
-电脑用 **WASD** 或方向键驾驶，按 **E** 互动、**M** 打开地图、**C** 切换镜头、**Esc** 暂停。手机用左下摇杆和右侧按钮。第一次手动驾驶建议把时间调到 5× 或 10×。支持智驾的车辆可按空格切换，到站后仍要自己取送货。
+电脑用 **WASD** 或方向键驾驶，按 **E** 互动、**M** 打开地图、**C** 切换镜头、**Esc** 暂停。手机用左下摇杆和右侧按钮。骑车按 **Q** 从左侧超车，按 **R** 靠右，触屏点「超车」或「靠右」。第一次手动驾驶建议把时间调到 5× 或 10×。支持智驾的车辆可按空格切换，到站后仍要自己取送货。
 
 存档只在当前浏览器的 `localStorage` 中。换设备、换域名或清除网站数据都会影响读档。临时离开前请先暂停，切到后台后游戏时间仍可能继续。详见[操作、计价与存档说明](docs/guide.md)。
 
@@ -39,7 +39,7 @@ npm run build
 npm run preview
 ```
 
-构建产物在 `dist/`。预览时可以分别点「开始游戏」和「逛杭州」，确认能进入角色创建和观景模式。
+构建产物在 `dist/`。运行 `node --test tests/intersection.test.mjs` 可回放旧存档中骑手与转弯车相互阻挡的场景。预览时可以分别点「开始游戏」和「逛杭州」，确认能进入角色创建和观景模式。
 
 ## 代码导航
 
@@ -63,5 +63,6 @@ Cloudflare Pages 项目 `coder-triathlon` 监听此仓库的 `main` 分支。推
 
 - 允许学习、修改和企业内部使用，也允许免费游戏通过广告或赞助获得收入。分发时请附上许可并保留版权声明，修改版须显著标明改动。
 - 付费游戏商用须事先与 [L-X-J](https://github.com/L-X-J) 协商并取得授权。可通过 [GitHub Issues](https://github.com/L-X-J/Coder-Triathlon/issues/new) 联系。具体条款见 [LICENSE](LICENSE)。
-- 地图数据 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，来自 [Geofabrik 浙江提取包](https://download.geofabrik.de/asia/china/zhejiang.html)。[衍生数据库](src/hangzhou.json) 依 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供，详见[地图说明](public/map-data.txt)。路网为游戏做过简化，请勿用于现实导航。
+- 地图数据 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，来自 [Geofabrik 浙江提取包](https://download.geofabrik.de/asia/china/zhejiang.html)。[基础地图](src/hangzhou.json)和[沿街地块](src/scene/fronts.json)依 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供，详见[地图说明](public/map-data.txt)。路网为游戏做过简化，请勿用于现实导航。
+- 骑手使用 [Quaternius 的 Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html)（CC0）改制，姿势和服装制作见[玩家手册](docs/guide.md#素材与取材)。
 - Three.js 遵循 [MIT 许可](public/Three-LICENSE.txt)。第三方组件保留各自许可。

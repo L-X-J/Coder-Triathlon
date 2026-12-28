@@ -1,6 +1,7 @@
 import {hasArrow} from '../signals.js'
 import {roadMap} from '../map.js'
-import {places,blocks,dist,roads,signaled,light,signalClock} from '../world.js'
+import frontages from './fronts.json' with {type:'json'}
+import {places,blocks,dist,roads,signaled,light,signalClock,along} from '../world.js'
 import {destination} from '../economy.js'
 import {lanes,bikeCentre,divider,shoulder,roadHalf,hold,incoming,pointAt,solidStart,npcPose,playerPose} from '../lanes.js'
 import {laneGuide} from '../navigator.js'
@@ -45,6 +46,7 @@ function streets(c,s,k){
 }
 function vehicle(c,p,bike,color,braking,main=false,helmet=true){
   c.save();c.translate(p.x,p.y);c.rotate(p.angle)
+  if(bike)c.scale(.644,.644)
   const w=bike?4.6:6.9,l=bike?12:14.7
   const box=(x,y,b,h,fill)=>{c.fillStyle=fill;c.fillRect(x,y,b,h)}
   box(-l/2-.4,-w/2+.7,l+.6,w,'#0c1828a8')
@@ -79,17 +81,23 @@ export function fallback(canvas){
     canvas.style.width=innerWidth+'px';canvas.style.height=innerHeight+'px'
     c.setTransform(r,0,0,r,0,0)
   }
+  const roofs=['#aa8571','#54606c','#d8b996','#7d99aa','#6d6c5b']
+  const sites=frontages.map(([id,u,w,d,style])=>{
+    const e=roads[id],p=along(e,Math.abs(u),Math.sign(u)*(34.5+d/2))
+    return [p.x,p.y,w,d,Math.atan2(e.dy,e.dx)*180/Math.PI,roofs[style]]
+  })
+  const outlines=blocks.concat(sites)
   resize();addEventListener('resize',resize)
   function draw(s,t,move,d){
     const p=playerPose(s),goal=destination(s),k=innerWidth>700?2.55:1.95
     const X=x=>(x-p.x)*k+innerWidth*.5,Y=y=>(y-p.y)*k+innerHeight*.5
     if(d)d.yaw=0
     roadMap(c,X,Y,k)
-    for(const [x,z,w,b,a] of blocks){
+    for(const [x,z,w,b,a,roof] of outlines){
       if(Math.abs(x-p.x)>innerWidth/k||Math.abs(z-p.y)>innerHeight/k)continue
       c.save();c.translate(X(x),Y(z));c.rotate(a*Math.PI/180)
       c.fillStyle='#736958';c.fillRect(-w*k/2,-b*k/2,w*k,b*k)
-      c.fillStyle='#dac9ab';c.fillRect(-w*k/2,-b*k/2-7,w*k,b*k)
+      c.fillStyle=typeof roof==='string'?roof:'#dac9ab';c.fillRect(-w*k/2,-b*k/2-7,w*k,b*k)
       c.restore()
     }
     c.save()

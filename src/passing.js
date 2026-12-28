@@ -34,6 +34,7 @@ export function requestPass(s,all,back){
   if(s.wrong)return '先回到右侧非机动车道。'
   if(back){
     if(!s.pass)return '已经靠右了。'
+    if(!s.pass.progress){s.pass=null;return '已取消超车。'}
     s.pass.returning=true
     return clearTrack(a,all,lanes[2])?'正在靠右。':'旁边有车，拉开距离后自动靠右。'
   }
@@ -57,7 +58,10 @@ export function passStep(s,a,all,dt,cruise){
     s.ridden-p.at>135&&(!focus||focus.u-a.u>14))p.returning=true
   const back=p.returning&&clearTrack(a,all,lanes[2])
   const q=Math.max(0,Math.min(1,p.progress+(back?-1:1)*dt/1.55))
-  if(q===p.progress)return a
+  if(q===p.progress){
+    if(!q)s.pass=null
+    return a
+  }
   // Sweep sideways even from rest. Tying lateral movement to forward speed
   // makes the first centimetre impossible when stopped at a rear wheel.
   const next=body(a.e,a.dir,a.u,2,bikeSide(q),null,a.v,0,s.vehicle===1)

@@ -2,7 +2,8 @@ import * as T from 'three'
 import {lanes,bikeCentre,divider,shoulder,roadHalf,pointAt,hold,incoming,solidStart} from '../lanes.js'
 import {surface,treeCrown} from './surfaces.js'
 import {person} from './actors.js'
-import {finishStop} from './stops.js'
+import {finishStop,shopStyle,nameplate} from './stops.js'
+import {streetBlocks} from './frontages.js'
 import {parks,diskGeometry,shadowMaterial} from './parks.js'
 import {unitBox,batch,randomSource,box,mesh,TAU,textSign,drum,bar} from './shapes.js'
 import {water,roads,nodes,blocks,sights,places,nearest,dist,offset,along,signaled,clamp} from '../world.js'
@@ -96,19 +97,20 @@ function towers(scene,night,wet){
     const plaza=Math.min(...sights.map((p,i)=>Math.hypot(x-p.site.x,z-p.site.y)-safety[i]))
     height=Math.min(height,20+Math.max(plaza,0)*.38)
     const color=cbd?pick([0xa6becd,0x81b8cf,0x82a2b5,0x80babc]):pick(tint)
+    const bounds=[x,z,w,d,height+1,angle]
     const cast=Math.min(22,height*.55)
     shade(x+cast*.62,.268,z-cast*.3,w*1.08,1,d*1.1,0xffffff,angle)
-    put(x,height/2,z,w,height,d,color,angle)
-    trim(x,height+.45,z,w+1,1,d+1,old?0x40546a:0xc4c2b7,angle)
+    put(x,height/2,z,w,height,d,color,angle,bounds)
+    trim(x,height+.45,z,w+1,1,d+1,old?0x40546a:0xc4c2b7,angle,bounds)
     if(height>30){
-      trim(x,height+2.4,z,w*.45,4,d*.43,0x969e9f,angle)
-      trim(x,height+4.6,z,w*.35,.72,d*.36,0x647583,angle)
-      trim(x,height*.61,z,w+.5,1.15,d+.5,0x687b84,angle)
-      if(height>65)trim(x,height-.84,z,w+1.5,1.04,d+1.4,0x384c65,angle)
+      trim(x,height+2.4,z,w*.45,4,d*.43,0x969e9f,angle,bounds)
+      trim(x,height+4.6,z,w*.35,.72,d*.36,0x647583,angle,bounds)
+      trim(x,height*.61,z,w+.5,1.15,d+.5,0x687b84,angle,bounds)
+      if(height>65)trim(x,height-.84,z,w+1.5,1.04,d+1.4,0x384c65,angle,bounds)
     }else{
-      trim(x,height-1,z,w+.5,.61,d+.54,old?0x896d56:0xe2d0b8,angle)
-      trim(x,1.33,z,w+.52,3,d+.52,0x758286,angle)
-      if(old)trim(x,height+1.22,z,w*.84,.86,d*.87,0x334459,angle)
+      trim(x,height-1,z,w+.5,.61,d+.54,old?0x896d56:0xe2d0b8,angle,bounds)
+      trim(x,1.33,z,w+.52,3,d+.52,0x758286,angle,bounds)
+      if(old)trim(x,height+1.22,z,w*.84,.86,d*.87,0x334459,angle,bounds)
     }
   }
   for(const [x,z,w,d,deg,h] of blocks){
@@ -116,15 +118,16 @@ function towers(scene,night,wet){
     tower(x,z,w,d,-deg*Math.PI/180,h)
     taken.add(Math.round(x/52)+':'+Math.round(z/52))
   }
-  // Fill untagged city blocks while leaving mountains, lakes and plazas open.
-  for(const e of roads)for(let at=65;at<e.length-52;at+=68){
+  streetBlocks(scene,night,put,trim,shade)
+  // Untagged blocks now sit in the second row behind the street façades.
+  for(const e of roads)for(let at=65;at<e.length-52;at+=76){
     for(const side of [-1,1]){
-      const {x,y}=along(e,at,side*(60+rng()*13))
+      const {x,y}=along(e,at,side*(91+rng()*21))
       const key=Math.round(x/52)+':'+Math.round(y/52)
       if(taken.has(key)||x<5050&&y>5100&&y<12500||wet(x,y)||special(x,y,42))continue
       if(places.some(p=>dist(p,{x,y})<87)||rng()>.65)continue
       const near=nearest({x,y})
-      if(dist(along(near,offset({x,y},near)),{x,y})<52)continue
+      if(dist(along(near,offset({x,y},near)),{x,y})<87)continue
       taken.add(key)
       tower(x,y,32+rng()*16,32,-Math.atan2(e.dy,e.dx),0)
     }
@@ -154,6 +157,7 @@ function landscape(scene,wet){
   hill.finish()
 }
 function stopSide(p,e){
+  if(p.side)return p.side
   if(p.x<5750&&p.y>5550&&p.y<8230)return e.dy>0?-1:1
   if(p.y>8200&&p.y<8800&&p.x<5000)return Math.sign(e.dx)||1
   return p.id%2?-1:1
@@ -165,7 +169,7 @@ function streets(scene,wet){
   const leaves=batch(scene,treeCrown(scene.userData.software),surface(scene,'trees'),390,620,true)
   const trunks=batch(scene,new T.CylinderGeometry(.68,1,1,7),lambert,380,555,true)
   const poles=batch(scene,unitBox,lambert,380,555,true)
-  const streetLights=batch(scene,unitBox,new T.MeshBasicMaterial(),380,530)
+  const streetLights=batch(scene,unitBox,new T.MeshBasicMaterial(),380,530,true)
   const lamps=batch(scene,unitBox,lambert,380,530,true)
   const sparkle=batch(scene,unitBox,new T.MeshBasicMaterial({transparent:true,opacity:.42}),700,1150)
   for(let i=0;i<16000;i++){
@@ -198,14 +202,14 @@ function streets(scene,wet){
           poles(p.x,1.65,p.y,36.3,.95,.9,0xded7bc,a)
           poles(p.x,.55,p.y,36.3,.9,.95,0xb0aa99,a)
         }else if(rng()>.19){
-          const h=10+rng()*8
+          const h=11+rng()*8,tree=[x,y,11.2,10.5,h*1.32,a]
           shade(x+5,.277,y-2,9,1,6,0xffffff,.36)
           const green=pick([0x3a7849,0x367557,0x719b47,0x598c44,0x4a905b,0x74994d])
-          trunks(x,h*.29,y,.89,h*.7,.89,0x634c3b)
+          trunks(x,h*.29,y,.89,h*.7,.89,0x634c3b,0,tree)
           poles(x,.24,y,3.9,.41,3.9,0x5d6550,a)
-          leaves(x,h*.84,y,6.9,h*.4,6.7,green,a)
-          leaves(x+2.9,h*1.08,y-1,5.4,h*.32,5.4,0x7ea64b,a)
-          leaves(x-3.6,h*.98,y+1.8,5.6,h*.3,4.5,green,a)
+          leaves(x,h*.84,y,6.9,h*.4,6.7,green,a,tree)
+          leaves(x+2.9,h*1.08,y-1,5.4,h*.32,5.4,0x7ea64b,a,tree)
+          leaves(x-3.6,h*.98,y+1.8,5.6,h*.3,4.5,green,a,tree)
           if(e.id%4!==0){
             const q=along(e,t,side*34.5)
             leaves(q.x,.49,q.y,6.8,2.3,2.3,0x51824e,a)
@@ -236,13 +240,14 @@ function streets(scene,wet){
       }
       for(let t=64;t<e.length-32;t+=115){
         const p=along(e,t,side*28),u=along(e,t,side*25)
-        lamps(p.x,8,p.y,.38,16,.38,0x3e5358)
-        lamps(p.x,1.18,p.y,.81,2.45,.81,0x3c4e58)
-        lamps(p.x,3.4,p.y,.47,.32,.47,0xcdb472)
-        lamps(u.x,16,u.y,.49,.36,6.4,0x42555e,a)
+        const lamp=[u.x,u.y,1.08,7.5,16.3,a]
+        lamps(p.x,8,p.y,.38,16,.38,0x3e5358,0,lamp)
+        lamps(p.x,1.18,p.y,.81,2.45,.81,0x3c4e58,0,lamp)
+        lamps(p.x,3.4,p.y,.47,.32,.47,0xcdb472,0,lamp)
+        lamps(u.x,16,u.y,.49,.36,6.4,0x42555e,a,lamp)
         const v=along(e,t,side*22.4)
-        lamps(v.x,16,v.y,1.07,.53,3.21,0x465960,a)
-        streetLights(v.x,15.69,v.y,.88,.18,2.91,0xfff7de,a)
+        lamps(v.x,16,v.y,1.07,.53,3.21,0x465960,a,lamp)
+        streetLights(v.x,15.69,v.y,.88,.18,2.91,0xfff7de,a,lamp)
       }
     }
     for(const dir of [-1,1]){
@@ -271,68 +276,87 @@ function streets(scene,wet){
   }
   for(const b of [put,disk,leaves,trunks,poles,lamps,streetLights,sparkle,shade])b.finish()
 }
+function premises(p,style){
+  const g=new T.Group(),store=p.kind==='food'
+  const color=store?style.trim:p.kind==='depot'?0x2977a3:0x2c6267
+  if(p.kind!=='park'&&p.kind!=='metro'){
+    box(g,style?.wall??0xf7e4bc,0,11,0,42,23,27)
+    box(g,0x304a5d,0,5,13.7,35,10,1)
+    box(g,0x6f807b,0,.82,0,42.5,1.76,27.55)
+    for(let i=-14;i<=14;i+=4.7){
+      box(g,0x548799,i,4.7,14.16,4.36,7.73,.18)
+      box(g,0x9bb9ba,i,7.9,14.24,4.26,1.1,.13)
+      box(g,0x6e4e37,i-2.24,4.9,14.34,.24,9.3,.32)
+    }
+    for(const side of [-1,1]){
+      const face=side*21.08
+      for(let i=-8;i<=9;i+=8){
+        box(g,0x294450,face,15.43,i,.17,7.6,5.6)
+        box(g,0x6d96a0,face+side*.1,15.43,i,.17,7.13,5.1)
+        box(g,0xe9ddc5,face+side*.25,15.42,i,.19,7.24,.22)
+        box(g,0xeff0db,face+side*.33,11.7,i,.74,.48,6.47)
+        box(g,0x3f5057,face,6.13,i,.26,5.3,5.49)
+        box(g,0x527482,face+side*.12,6.05,i,.15,4.68,4.96)
+      }
+      box(g,color,face,10,0,.51,1.12,27.36)
+      box(g,0x39464d,face,20.7,0,.47,.56,27.57)
+      box(g,0xb9a88e,face,11,-12.6,.41,22,.42)
+      if(store&&style.kind!=='drink')for(const x of [12,18]){
+        bar(g,0x594337,[x*side,10,17],[x*side,8,17],.062)
+        drum(g,0xc7341c,x*side,7.27,17,1.02,1.04,1.67,10)
+        drum(g,0xffbe49,x*side,6.33,17,.78,.78,.29,10)
+      }
+    }
+    for(let i=-15;i<=15;i+=6){
+      box(g,0x4b7586,i,17,13.7,4.5,7,.5)
+      box(g,0x91b3b3,i,19,14,4,2,.4)
+    }
+    box(g,0x394960,0,23,0,45,2,30)
+    if(store&&style.kind==='noodle'){
+      for(let j=0;j<6;j++)box(g,0x37414b,0,24+j*.76,0,44-j*1.28,.82,28-j*4.58)
+    }
+    if(store&&style.kind==='drink'){
+      for(const x of [-15,15]){
+        box(g,0x99683f,x,1,17.17,5,2,1.92)
+        box(g,0x3e7243,x,2.5,17.17,4.75,1.32,1.84)
+      }
+    }
+    box(g,color,0,12,14,43,4,1.2)
+    if(store&&style.n===1){
+      box(g,color,0,9.3,16,40,.71,5.34)
+      box(g,0xffda88,0,9.32,18.68,40,.28,.16)
+    }else if(store||p.kind==='shop'){
+      for(let i=-9;i<=9;i++)box(g,i%2?color:0xffebba,i*2.25,9.3,16,2.3,.84,5).rotation.x=.23
+    }else if(p.kind!=='office'){
+      box(g,color,0,9.5,17.35,39,.63,6.49)
+      box(g,0xeaddb1,0,9.38,20.58,39,.42,.24)
+    }
+    for(const u of [-17,17])box(g,0x733b32,u,5,14.3,.8,10,.7)
+  }else if(p.kind==='park'){
+    box(g,0xa7673b,0,3,10,17,5,1)
+    for(const u of [-7,7])box(g,0x54352b,u,1,10,1,5,1)
+  }
+  // Apartments have a staffed entrance. Green signs mark a friendly gate.
+  if(p.kind==='flat'){
+    const color=p.gate==='strict'?0xd04a33:p.gate==='code'?0x3581b1:0x2da77a
+    box(g,0xf6e7c7,-13,4.5,19,10,9,6.6)
+    box(g,0x354f63,-13,5.8,22.5,8,4,.6)
+    box(g,color,-13,9.1,19,11.7,1.5,8)
+    box(g,0x20435a,9,2,21,2.8,4,2.2)
+    for(let j=0;j<7;j++)box(g,j%2?0xdc4328:0xfff4de,7-j*2,3.5,21,2,.69,.58)
+  }
+  return finishStop(g,p,style)
+}
 function shops(scene){
-  const sentry=person(true,0x354763)
+  const sentry=person(true,0x354763),templates=new Map()
   return places.filter(p=>p.kind!=='sight').map(p=>{
     const e=nearest(p),a=Math.atan2(e.dy,e.dx),side=stopSide(p,e)
     const {x,y}=along(e,offset(p,e),side*46)
-    const g=new T.Group(),store=p.kind==='food'
-    const color=store?0xc94f31:p.kind==='depot'?0x2977a3:0x2c6267
-    if(p.kind!=='park'&&p.kind!=='metro'){
-      box(g,0xf7e4bc,0,11,0,42,23,27)
-      box(g,0x304a5d,0,5,13.7,35,10,1)
-      box(g,0x6f807b,0,.82,0,42.5,1.76,27.55)
-      for(let i=-14;i<=14;i+=4.7){
-        box(g,0x548799,i,4.7,14.16,4.36,7.73,.18)
-        box(g,0x9bb9ba,i,7.9,14.24,4.26,1.1,.13)
-        box(g,0x6e4e37,i-2.24,4.9,14.34,.24,9.3,.32)
-      }
-      for(const side of [-1,1]){
-        const face=side*21.08
-        for(let i=-8;i<=9;i+=8){
-          box(g,0x294450,face,15.43,i,.17,7.6,5.6)
-          box(g,0x6d96a0,face+side*.1,15.43,i,.17,7.13,5.1)
-          box(g,0xe9ddc5,face+side*.25,15.42,i,.19,7.24,.22)
-          box(g,0xeff0db,face+side*.33,11.7,i,.74,.48,6.47)
-          box(g,0x3f5057,face,6.13,i,.26,5.3,5.49)
-          box(g,0x527482,face+side*.12,6.05,i,.15,4.68,4.96)
-        }
-        box(g,color,face,10,0,.51,1.12,27.36)
-        box(g,0x39464d,face,20.7,0,.47,.56,27.57)
-        box(g,0xb9a88e,face,11,-12.6,.41,22,.42)
-        if(store)for(const x of [12,18]){
-          bar(g,0x594337,[x*side,10,17],[x*side,8,17],.062)
-          drum(g,0xc7341c,x*side,7.27,17,1.02,1.04,1.67,10)
-          drum(g,0xffbe49,x*side,6.33,17,.78,.78,.29,10)
-        }
-      }
-      for(let i=-15;i<=15;i+=6){
-        box(g,0x4b7586,i,17,13.7,4.5,7,.5)
-        box(g,0x91b3b3,i,19,14,4,2,.4)
-      }
-      box(g,0x394960,0,23,0,45,2,30)
-      box(g,color,0,12,14,43,4,1.2)
-      if(store||p.kind==='shop'){
-        for(let i=-9;i<=9;i++)box(g,i%2?color:0xffebba,i*2.25,9.3,16,2.3,.84,5).rotation.x=.23
-      }else if(p.kind!=='office'){
-        box(g,color,0,9.5,17.35,39,.63,6.49)
-        box(g,0xeaddb1,0,9.38,20.58,39,.42,.24)
-      }
-      for(const u of [-17,17])box(g,0x733b32,u,5,14.3,.8,10,.7)
-    }else if(p.kind==='park'){
-      box(g,0xa7673b,0,3,10,17,5,1)
-      for(const u of [-7,7])box(g,0x54352b,u,1,10,1,5,1)
-    }
-    // Apartments have a staffed entrance. Green signs mark a friendly gate.
-    if(p.kind==='flat'){
-      const color=p.gate==='strict'?0xd04a33:p.gate==='code'?0x3581b1:0x2da77a
-      box(g,0xf6e7c7,-13,4.5,19,10,9,6.6)
-      box(g,0x354f63,-13,5.8,22.5,8,4,.6)
-      box(g,color,-13,9.1,19,11.7,1.5,8)
-      box(g,0x20435a,9,2,21,2.8,4,2.2)
-      for(let j=0;j<7;j++)box(g,j%2?0xdc4328:0xfff4de,7-j*2,3.5,21,2,.69,.58)
-    }
-    const model=finishStop(g,p)
+    const style=shopStyle(p)
+    const key=style?style.kind+style.n:p.kind+(p.kind==='flat'?p.gate:'')
+    if(!templates.has(key))templates.set(key,premises(p,style))
+    const model=templates.get(key).clone()
+    if(p.kind!=='park')model.add(nameplate(p,style))
     model.castShadow=model.receiveShadow=true
     if(p.kind==='flat'){
       const guard=sentry.clone()
@@ -340,7 +364,7 @@ function shops(scene){
     }
     model.position.set(x,0,y);model.rotation.y=-a+(side>0?Math.PI:0)
     scene.add(model)
-    const sign=textSign(p.name,store?'#a53721':'#153b48','#fff5d5',5.8)
+    const sign=textSign(p.name,style?.sign||'#153b48','#fff5d5',5.8)
     const loc=along(e,offset(p,e),side*29)
     sign.position.set(loc.x,p.kind==='park'?13:20.8,loc.y)
     sign.material.depthTest=false;sign.renderOrder=2;scene.add(sign)

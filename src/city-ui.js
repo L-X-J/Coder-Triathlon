@@ -14,6 +14,7 @@ import {arrived,approach,range,guidance} from './simulation.js'
 import {training,trainingText,courseDays,courseCost,canStartToday} from './licence.js'
 import {stageText,unpaid} from './traffic.js'
 import mapData from './hangzhou.json?url'
+import streetsData from './scene/fronts.json?url'
 
 export function hud(is3D){
   return `<div class="glass dash"><div id="date"></div><button data-act="ledger" id="balance"></button><button id="vitals" data-act="food" aria-label="吃饭恢复体力" title="靠边吃饭"></button></div>
@@ -109,7 +110,7 @@ export function updateHud(s,d,t){
 
 }
 
-export const credits=`<small class="credits"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="${mapData}" download="hangzhou.json">地图数据 · ODbL</a> · <a href="/map-data.txt" target="_blank" rel="noopener">说明</a></small>`
+export const credits=`<small class="credits"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="${mapData}" download="hangzhou.json">地图数据 · ODbL</a> · <a href="${streetsData}" download="fronts.json">街区</a> · <a href="/map-data.txt" target="_blank" rel="noopener">说明</a></small>`
 const views=[
   ['西湖南岸','南山路拐过来，隔着树就能看见塔尖。'],
   ['钱江新城','太阳一样的金色球体，和旁边弯月形的大剧院凑成了日月同辉。'],
@@ -136,7 +137,7 @@ export function mapPanel(s,is3D){
   return title('杭州地图','map')+
     `<div class="maphead"><span id="mapstreet">${district(s.player)} · ${nearest(s.player).name}</span>${is3D?btn('tour-0','3D 观景','teal','pin'):''}</div>
     <canvas id="bigmap" width="720" height="798" aria-label="杭州主城区地图"></canvas>
-    <div class="mapkey"><span class="red">▲ 你</span><span class="green">━ 导航</span><em>● 地标</em><span>· 取送点</span></div>`+
+    <div class="mapkey"><span class="red">▲ 你</span><span class="green">━ 导航</span>${s.job?.food?.length>1?'<em>┅ 后续</em><button class="link" data-act="mapview">看全城</button>':'<em>● 地标</em><span>· 取送点</span>'}</div>`+
     (q?`<p>${s.job?s.job.k===2?'快车行程':'配送中':'目的地'}　<em>${q.name}</em>　<span id="mapdist">${metres(distance(s.player,q))}</span></p>`:'<small>点地图选最近的地点，也可以从下面选一个导航过去。</small>')+
     (s.job?.food?.length>1?itinerary(s.job,true):'')+
     '<div class="mapgrid">'+spots.map((p,i)=>option('spot-'+i,(i+1)+' '+p.name,stops[i]+' · <span data-dist="'+i+'">'+metres(distance(s.player,p))+'</span>',!!s.job)).join('')+'</div>'+

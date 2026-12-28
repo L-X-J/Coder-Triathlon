@@ -137,7 +137,7 @@ export function headway(a,all,out,t,manual=false){
   for(const b of all){
     if(a.id===b.id||b.e!==e&&b.e!==out&&b.e.a!==n&&b.e.b!==n)continue
     if(entering&&room>gap-line&&a.lane===2&&a.side<lanes[2]-.1&&b.e===e&&b.dir===a.dir&&
-      b.lane===2&&b.u>=a.u-.01&&e.length-b.u<line+3){
+      b.lane===2&&b.u>a.u+.01&&e.length-b.u<line+3){
       room=gap-line;reason='yield';lead=null
     }
     if(b.e===e&&b.dir===a.dir&&b.u>a.u&&(occupies(b,a.lane)||a.leaving!=null&&occupies(b,a.leaving))){

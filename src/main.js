@@ -4,7 +4,7 @@ import './chapter.css'
 import './shift.css'
 import {assistCost,hasAssist,rates,needsRent,hasOffer,matchRide,carOnline} from './fleet.js'
 import {dishes,hungry} from './shift.js'
-import {collectMeal,currentMeal,focusMeal,prioritise,nextPickup,readyDelay,dueOffer} from './delivery.js'
+import {collectMeal,currentMeal,carriedMeal,focusMeal,prioritise,nextPickup,readyDelay,dueOffer} from './delivery.js'
 import {deliveryOffer} from './delivery-ui.js'
 import * as storage from './storage.js'
 import {watchPage} from './background.js'
@@ -451,13 +451,16 @@ function use(i){
 function eventData(){
   return {story,gate,kitchen,parcel,stack,incident}[s.job.stage](s)
 }
+function eventMeal(j){
+  return j.stage==='incident'?carriedMeal(j)||currentMeal(j):currentMeal(j)
+}
 function showEvent(){
   if(s.job.stage==='bundle'){show('event',deliveryOffer(s));return}
-  const a=eventData()
-  const food=s.job.food?'<small>'+destination(s).name+' · '+places[currentMeal(s.job).from].dish+'　尾号 '+s.job.serial+'</small>':''
+  const a=eventData(),o=eventMeal(s.job)
+  const food=o?'<small>'+places[o.picked?o.to:o.from].name+' · '+places[o.from].dish+'　尾号 '+o.serial+'</small>':''
   show('event',title(a.title,jobIcons[s.job.k],'')+
     food+
-    (s.job.stage==='story'&&s.job.gateText?'<p class="green">'+s.job.gateText+'</p>':'')+'<p>'+a.text+'</p><div class="notice">现在 '+time(s.minute)+'　送达时限 '+time(s.job.deadline)+'　体力 '+s.energy+'</div>'+
+    (s.job.stage==='story'&&s.job.gateText?'<p class="green">'+s.job.gateText+'</p>':'')+'<p>'+a.text+'</p><div class="notice">现在 '+time(s.minute)+'　送达时限 '+time(o?.deadline??s.job.deadline)+'　体力 '+s.energy+'</div>'+
     a.choices.map((q,i)=>option('choice-'+i,q.title,q.detail)).join(''))
 }
 function stage(name){
@@ -518,11 +521,14 @@ function answer(i){
     if(reply){save();close();toast(reply,3800)}
     return
   }
-  const j=s.job,a=eventData().choices[i]
+  const j=s.job,a=eventData().choices[i],o=eventMeal(j)
   if(!a)return
   if(a.priority!=null){changeNextStop(a.priority);return}
   change(s,{...a,label:'行程事件'})
-  if(a.remember&&!s.known.includes(destination(s).id))s.known.push(destination(s).id)
+  if(a.remember){
+    const id=o?.to??destination(s).id
+    if(!s.known.includes(id))s.known.push(id)
+  }
   if(a.cost)j.baseCost=Math.round((j.baseCost+a.cost)*100)/100
   if(a.add!==undefined){
     j.stackFee=a.tip
@@ -537,13 +543,11 @@ function answer(i){
     j.points.splice(1,0,p.id)
   }
   j.tip+=a.tip||0
-  j.deadline+=a.extend||0
-  if(j.food){
-    const o=j.stage==='incident'?j.food.find(o=>o.picked&&!o.receipt)||currentMeal(j):currentMeal(j)
+  if(o){
     o.tip+=a.tip||0
     o.deadline+=a.extend||0
     j.deadline=currentMeal(j).deadline
-  }
+  }else j.deadline+=a.extend||0
   if(j.stage==='incident'){
     j.stage='drive'
     save();close();toast(a.after)
@@ -774,6 +778,15 @@ function doAction(act){
     case 'home':save();mainMenu();break
     case 'orders':openOrders();break
     case 'ledger':show('ledger',ui.ledger(s));break
+    case 'mapview':{
+      const canvas=el('bigmap')
+      if(!canvas||screen!=='map')return
+      const city=canvas.dataset.city!=='true'
+      canvas.dataset.city=String(city)
+      overlay.querySelector('[data-act="mapview"]').textContent=city?'看行程':'看全城'
+      mapView(canvas,s,true,d)
+      return
+    }
     case 'map':
       show('map',ui.mapPanel(s,view.is3D))
       mapView(el('bigmap'),s,true,d)
@@ -984,7 +997,7 @@ function advanceStreet(dt,away=false,parked=false){
   }else if(!empty&&hungry(s))toast('肚子开始叫了，点左上角的体力栏吃饭。',3300)
   const job=s.job
   if(!arrived(s)&&offerOnRoute())return
-  if(job&&job.step&&job.incident>=0&&job.distance>=job.incidentDistance&&!arrived(s)){
+  if(job&&job.step&&job.incident>=0&&job.distance>=job.incidentDistance&&!arrived(s)&&(!job.food||carriedMeal(job))){
     job.encounter=job.incident
     job.incident=-1
     stage('incident');audio.sound('alert')

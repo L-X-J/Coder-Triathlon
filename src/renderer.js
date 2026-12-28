@@ -11,7 +11,9 @@ import {streetGlow} from './scene/lighting.js'
 import {atmosphere} from './scene/weather.js'
 import {buildCity} from './scene/city.js'
 import {landmarks} from './scene/landmarks.js'
-import {scooter,person,walk} from './scene/actors.js'
+import {person,walk} from './scene/actors.js'
+import {scooter} from './scene/scooter.js'
+import {prepareRider} from './scene/courier.js'
 import {householdCars} from './scene/motors.js'
 import {carBody} from './fleet.js'
 import {box,drum,ring,textSign,mesh,unitBox} from './scene/shapes.js'
@@ -154,7 +156,9 @@ export async function makeView(canvas,report){
   let lightX=Infinity,lightZ=Infinity,shadowTime=-1
   const night={value:0}
   const weather=atmosphere(scene),glow=streetGlow(scene)
-  await report(38,'铺设道路和街区')
+  await report(33,'装配骑手和电动车')
+  await prepareRider()
+  await report(39,'铺设道路和街区')
   const shops=buildCity(scene,night)
   await report(60,'布置杭州地标')
   const icons=landmarks(scene,night)
@@ -260,7 +264,9 @@ export async function makeView(canvas,report){
     current.userData.animate?.(speed,speed<prevSpeed-.25||d?.stopped,travel,steering)
     lastMetres=s.ridden;lastAngle=a;prevSpeed=speed
     models.forEach(m=>m.visible=m===current)
-    shade.position.set(x+1,.32,z-1);shade.scale.set(7,s.vehicle===2?3.9:2.35,1);shade.rotation.z=-a
+    const car=s.vehicle===2
+    headlight.position.set(car?6:2.41,car?5:4.03,0)
+    shade.position.set(x+.58,.32,z-.62);shade.scale.set(car?7:3.88,car?3.9:s.vehicle===1?1.88:1.455,1);shade.rotation.z=-a
     if(s.stop!==lastStop){
       lastStop=s.stop;stopTime=t
     }
@@ -291,10 +297,10 @@ export async function makeView(canvas,report){
       camera.position.set(x+Math.sin(orbit+start)*r,item.height*.8+r*item.pitch,z+Math.cos(orbit+start)*r)
       camera.lookAt(x,item.height*.46,z)
     }else{
-      const distance=(follow?49:226)*zoom
+      const distance=(follow?(car?49:44):226)*zoom
       const pitch=follow?.35+tilt:.96
       const f=distance*Math.cos(pitch)
-      camera.position.set(x-Math.cos(heading)*f,6+distance*Math.sin(pitch),z-Math.sin(heading)*f)
+      camera.position.set(x-Math.cos(heading)*f,(car?6:4.8)+distance*Math.sin(pitch),z-Math.sin(heading)*f)
       const lead=follow?34:15
       camera.lookAt(x+Math.cos(heading)*lead,3,z+Math.sin(heading)*lead)
     }
@@ -329,10 +335,13 @@ export async function makeView(canvas,report){
       const closest=clamp(((loc.x-x)*ox+(loc.z-z)*oz)/(ox*ox+oz*oz),0,1)
       const covered=closest>.01&&closest*camera.position.y<30&&Math.hypot(loc.x-x-ox*closest,loc.z-z-oz*closest)<24
       model.visible=!covered&&dist(spot,focus?.site||p)<(cpu?650:1200)
-      sign.visible=model.visible&&!focus&&!s.stop&&dist(p,spot)<285&&dist(p,spot)>22&&spot!==reading
+      sign.visible=model.visible&&!focus&&!s.stop&&dist(p,spot)<285&&dist(p,spot)>58&&spot!==reading
       if(sign.visible){
         const at=sign.position.clone().project(camera)
         sign.visible=at.z<1&&Math.abs(at.x)<.77&&Math.abs(at.y)<.87
+        // Cap the screen size when passing under a sign on a narrow phone.
+        const size=Math.min(5.8,dist(p,spot)*Math.min(camera.aspect,1)*.076)
+        sign.scale.set(size*(spot.name.length+1)*.8,size,1)
       }
     }
     for(const {m,label,p:point,height} of icons){

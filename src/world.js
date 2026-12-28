@@ -133,7 +133,6 @@ directory.forEach(([name,tag],i)=>{
 })
 export const restaurants=places.filter(p=>p.kind==='food')
 export const customers=places.filter(p=>p.kind==='flat'||p.kind==='office')
-export const frontages=data.fronts
 export const place=name=>places.find(p=>p.name===name)
 export const home=place('南山路集合点')
 export const sights=places.filter(p=>p.kind==='sight')

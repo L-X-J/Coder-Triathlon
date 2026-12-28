@@ -61,17 +61,17 @@ export function streetGlow(scene){
     }
     function vehicle(pos,bike,brake){
       const dx=Math.cos(pos.angle),dz=Math.sin(pos.angle)
-      const front=bike?4.95:7.41,back=bike?-6.04:-7.56
+      const front=bike?2.45:7.41,back=bike?-3.38:-7.56
       const rear=(camera.position.x-pos.x)*dx+(camera.position.z-pos.y)*dz<0
       const col=rear?0xff3316:0xffffe6
       const v=rear?back:front
       for(const sign of bike?[0]:[-1,1]){
         const w=sign*2.28
-        shine(pos.x+dx*v-dz*w,bike?rear?3.1:5.83:3.32,pos.y+dz*v+dx*w,rear?5.65:6.7,col,rear&&!brake?.21:.54)
+        shine(pos.x+dx*v-dz*w,bike?rear?1.89:4.13:3.32,pos.y+dz*v+dx*w,rear?5.65:6.7,col,rear&&!brake?.21:.54)
       }
       ground(pos.x+dx*18,pos.y+dz*18,32,bike?8:13,pos.angle,0xd4f0ff,bike?.17:.29)
       if(rain||brake){
-        const tail=bike?9:12
+        const tail=bike?5:12
         ground(pos.x-dx*tail,pos.y-dz*tail,rain?16:10,6.9,pos.angle,0xff2715,brake?.44:.21)
       }
     }

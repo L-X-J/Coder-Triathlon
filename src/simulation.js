@@ -212,7 +212,9 @@ function advance(d,s,t,dt,stick,limitKph){
     const out=findExit(s,d,initial,stick)
     initial.next=out?.id
     initial.exitLane=departureLane(d,initial,out)
-    const first=!s.pass||!s.flow.cars.some(v=>v.lane===2&&v.edge===initial.e.id&&v.dir===initial.dir&&v.u>=initial.u-.01)
+    // Side-by-side riders can arrive at exactly the same stop line. The
+    // passing rider gets the tie, but never cuts off a rider already ahead.
+    const first=!s.pass||!s.flow.cars.some(v=>v.lane===2&&v.edge===initial.e.id&&v.dir===initial.dir&&v.u>initial.u+.01)
     initial.priority=first&&initial.e.length-initial.u<=hold(cross,initial.e)+.5&&(!signaled(cross)||light(cross,t).h===initial.e.h)
   }
   const all=tickTraffic(s,initial,t,dt)

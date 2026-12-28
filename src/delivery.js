@@ -5,6 +5,12 @@ import {isPeak} from './fleet.js'
 // Each meal keeps its own clock and receipt. The flat points array still
 // drives the navigator. The same counter can hand out two bags in one visit.
 export const currentMeal=j=>j?.food?.find(o=>!o.receipt&&(o.picked?o.to:o.from)===j.points[j.step])
+// While heading to another pickup, a spill or a phone call concerns one
+// of the bags already on board. Keep the dialog and its settlement in sync.
+export function carriedMeal(j){
+  const next=currentMeal(j)
+  return next?.picked?next:j.food?.find(o=>o.picked&&!o.receipt)
+}
 export const nextPickup=j=>j.food?!currentMeal(j)?.picked:!j.step
 export const mealFor=(j,id)=>j.food.find(o=>o.to===id)||j.food.find(o=>o.from===id)
 export const earliestDue=j=>j.food?Math.min(...j.food.filter(o=>!o.receipt).map(o=>o.deadline)):j.deadline

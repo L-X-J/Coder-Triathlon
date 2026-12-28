@@ -1,3 +1,6 @@
+import {places} from './world.js'
+import {carriedMeal,foodType} from './delivery.js'
+
 // Encounters are drawn once when accepting a job, then saved before choices appear.
 const choices=[
   [
@@ -107,6 +110,17 @@ export function validIncident(k,i){
   return Number.isInteger(i)&&(i===-1||!!choices[k]?.[i])
 }
 export function incident(s){
-  const [title,text,...list]=choices[s.job.k][s.job.encounter]
+  const j=s.job,bag=carriedMeal(j)
+  let [title,text,...list]=choices[j.k][j.encounter]
+  if(bag){
+    const store=places[bag.from],type=foodType(store)
+    if(j.encounter===0&&type!=='noodle'){
+      text='过减速带时后箱“咣”了一下。靠边一看，'+store.dish+'那袋倒了，封口也开了。'
+      list=[
+        ['拍照报备，让店里补一份','5 分钟 · 顺延 4 分钟',{min:5,extend:4},'“行，我这儿补一份。下回箱子里垫块毛巾，别让它晃啊。”'],
+        ['联系顾客，协商补偿','2 分钟 · 少 ¥6',{min:2,tip:-6},'“下次放稳点啊，哥。你慢点骑。”']]
+    }
+    if(j.encounter===4)text=store.dish+'的纸袋'+(type==='drink'?'沾满水珠，':'底下裂了道口子，')+'眼看要兜不住了。水果摊阿姨冲你招手，“小伙子，套个袋子再走！”'
+  }
   return {title,text,choices:list.map(([title,detail,effects,after])=>({title,detail,...effects,after}))}
 }

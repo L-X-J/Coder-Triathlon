@@ -142,11 +142,11 @@ export function result(s,msg=''){
   return title(a.food?.length>1?a.food.length+' 单送达 · '+a.food.filter(o=>!o.receipt.late).length+' 单准时':a.late?'超时 '+a.late+' 分钟':'准时完成！',jobIcons[a.k],'')+
     receipts(a)+
     (msg?'<p class="dim">'+msg+'</p>':'')+
-    (s.origin&&s.skills[a.k]===1?'<p>'+firstShift(s,a.k)+'</p>':'')+
+    (s.origin&&s.skills[a.k]===(a.food?.length||1)?'<p>'+firstShift(s,a.k)+'</p>':'')+
     (a.fare?'<p class="dim">'+fare(a)+' · 实跑 '+km(a.distance)+' km</p>':'')+
     '<div class="inset">'+row(jobNames[a.k]+(a.fare?' · 已扣服务费':' · 基础报酬'),cash(a.fee))+ (a.tip?row(a.food?'打赏与调整':'加单与事件',cash(a.tip)):'')+(a.assist?row('L2.9智驾服务费 · 7.5%',cash(-a.assist),'goldtext'):'')+(a.late?row('超时扣款',cash(-a.loss),'red'):'')+row(costName(s,a.k),cash(-a.cost))+row('本趟净赚',cash(a.net),'green')+'</div>'+
     (a.assist?'<small>L2.9智驾减少了约 '+(a.saved||0).toFixed(1)+' 点体力消耗。</small>':'')+
     row('体力 −'+a.work+'　服务分 '+(a.score>0?'+':'')+a.score,'余额 '+cash(s.balance))+
-    '<p class="notice">今日净赚 '+cash(gain(s))+' / '+cash(daily(s.config))+'　'+(s.skills[a.k]===3?'已解锁熟线':future(s))+'</p>'+
+    '<p class="notice">今日净赚 '+cash(gain(s))+' / '+cash(daily(s.config))+'　'+(s.skills[a.k]>=3&&s.skills[a.k]-(a.food?.length||1)<3?'已解锁熟线':future(s))+'</p>'+
     actions(s.minute>=HOURS?btn('end','回家收工','gold'):btn('close','稍作休整')+btn('orders','继续接单','gold','phone'),s.minute<HOURS)
 }

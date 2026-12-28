@@ -2,7 +2,7 @@
 import * as T from 'three'
 import {box,drum,bar,ball,bake,mesh,randomSource} from '../src/scene/shapes.js'
 import {pagoda} from '../src/scene/landmarks.js'
-import {scooter} from '../src/scene/actors.js'
+import {scooter} from '../src/scene/scooter.js'
 
 const ink=0x273c49,bronze=0xba7743,tile=0x315060
 const shine=color=>new T.MeshBasicMaterial({color})
@@ -144,6 +144,7 @@ function walkway(scene){
   const path=bake(g);path.rotation.y=-.125
   scene.add(path)
   const rider=scooter()
+  rider.scale.setScalar(1.06)
   rider.rotation.y=2.53
   rider.position.set(9.65,-.14,0)
   scene.add(rider)

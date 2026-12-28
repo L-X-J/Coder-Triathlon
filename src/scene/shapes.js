@@ -79,41 +79,61 @@ function clearSight(material,sightLine){
   mat.onBeforeCompile=shader=>{
     compile.call(mat,shader)
     shader.uniforms.sightLine=sightLine
-    shader.vertexShader='uniform vec4 sightLine;\n'+shader.vertexShader.replace('#include <project_vertex>',`
-      #include <project_vertex>
-      vec3 centerOfCell=instanceMatrix[3].xyz;
-      vec3 toEye=cameraPosition-sightLine.xyz;
-      vec2 delta=centerOfCell.xz-sightLine.xz;
-      float k=clamp(dot(delta,toEye.xz)/max(1.,dot(toEye.xz,toEye.xz)),0.,1.);
-      float margin=.55*max(length(instanceMatrix[0].xyz),length(instanceMatrix[2].xyz));
-      float heightAtRay=sightLine.y+k*toEye.y;
-      if(k>.005 && centerOfCell.y+.54*length(instanceMatrix[1].xyz)>heightAtRay-3.
-        && length(delta-k*toEye.xz)<margin+sightLine.w){
+    shader.vertexShader='uniform vec4 sightLine; attribute vec4 footprint; attribute vec3 envelope;\n'+
+      shader.vertexShader.replace('#include <project_vertex>',`
+        #include <project_vertex>
+        // All parts of one lamp, tree or building use the same oriented
+        // bounds. Clip the camera ray against both horizontal slabs.
+        vec3 eye=cameraPosition-sightLine.xyz;
+        mat2 local=mat2(footprint.z,footprint.w,-footprint.w,footprint.z);
+        vec2 axis=local*eye.xz;
+        vec2 center=local*(footprint.xy-sightLine.xz);
+        vec2 halfSize=envelope.xy+min(2.55,sightLine.w*.49);
+        vec2 safe=mix(vec2(.0001),axis,step(vec2(.0001),abs(axis)));
+        vec2 lo=(center-halfSize)/safe,hi=(center+halfSize)/safe;
+        vec2 enter=min(lo,hi),leave=max(lo,hi);
+        float start=max(.005,max(enter.x,enter.y));
+        float end=min(1.,min(leave.x,leave.y));
+        if(start<end && envelope.z>sightLine.y+start*eye.y-2.3){
           gl_Position=vec4(3.,3.,3.,1.);
-      }
-    `)
+        }
+      `)
   }
   return mat
 }
 export function batch(parent,geometry,material,span=480,range=700,occludes=false){
   if(occludes)material=clearSight(material,parent.userData.sightLine)
   const bins=new Map(),dummy=new T.Object3D(),col=new T.Color()
-  function put(x,y,z,width,height,depth,color,rotation=0){
+  function put(x,y,z,width,height,depth,color,rotation=0,bounds=null){
     const id=Math.floor(x/span)+','+Math.floor(z/span)
     if(!bins.has(id))bins.set(id,[])
-    bins.get(id).push([x,y,z,width,height,depth,color,rotation])
+    bins.get(id).push([x,y,z,width,height,depth,color,rotation,bounds])
   }
   put.finish=()=>{
     for(const bin of bins.values()){
-      const group=new T.InstancedMesh(geometry,material,bin.length)
-      bin.forEach(([x,y,z,w,h,d,color,angle],i)=>{
+      // Share vertex and index buffers. Only the per-instance bounds vary
+      // by cell. Reusing the original geometry here would mix their data.
+      const geo=occludes?new T.BufferGeometry():geometry
+      if(occludes){
+        geo.index=geometry.index
+        geo.attributes={...geometry.attributes}
+        geo.setAttribute('footprint',new T.InstancedBufferAttribute(new Float32Array(bin.length*4),4))
+        geo.setAttribute('envelope',new T.InstancedBufferAttribute(new Float32Array(bin.length*3),3))
+      }
+      const group=new T.InstancedMesh(geo,material,bin.length)
+      bin.forEach(([x,y,z,w,h,d,color,angle,bounds],i)=>{
+        if(occludes){
+          const [cx,cz,width,depth,top,a]=bounds||[x,z,w,d,y+h*.5,angle]
+          geo.attributes.footprint.setXYZW(i,cx,cz,Math.cos(a),Math.sin(a))
+          geo.attributes.envelope.setXYZ(i,width*.5,depth*.5,top)
+        }
         dummy.position.set(x,y,z);dummy.rotation.y=angle;dummy.scale.set(w,h,d)
         dummy.updateMatrix();group.setMatrixAt(i,dummy.matrix);group.setColorAt(i,col.set(color))
       })
       group.computeBoundingSphere()
       group.matrixAutoUpdate=false
       group.userData.range=range
-      group.castShadow=occludes
+      group.castShadow=occludes&&!material.isMeshBasicMaterial
       group.receiveShadow=material.isMeshLambertMaterial
       parent.add(group)
     }

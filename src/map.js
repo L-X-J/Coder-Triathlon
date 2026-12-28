@@ -1,4 +1,4 @@
-import {water,roads,spots,sights,destinations} from './world.js'
+import {water,roads,spots,sights,destinations,places,route} from './world.js'
 import {travelLine} from './navigator.js'
 import {destination} from './economy.js'
 const ink='#14233b',gold='#ffc64b',mint='#51f1ce'
@@ -22,17 +22,42 @@ export function roadMap(c,px,py,k){
   for(const e of roads){c.moveTo(px(e.a.x),py(e.a.y));c.lineTo(px(e.b.x),py(e.b.y))}
   c.lineWidth=Math.max(1,k*31);c.strokeStyle='#8795a8';c.stroke()
 }
+const itineraries=new WeakMap()
+function itinerary(j){
+  if(!j?.food||j.food.length<2)return
+  const key=j.step+':'+j.points.join('-')
+  if(itineraries.get(j)?.key===key)return itineraries.get(j)
+  const stops=j.points.slice(j.step).map(id=>places[id])
+  const legs=[]
+  for(let i=1;i<stops.length;i++)legs.push(...route(stops[i-1],stops[i]))
+  const trip={key,stops,legs}
+  itineraries.set(j,trip)
+  return trip
+}
+// Keep the map steady while driving. Reframe only after a stop, a change
+// of order, or a detour beyond the bounds of the last preview.
+function frame(trip,line,w,h,p){
+  const previous=trip.frame
+  if(previous&&Math.abs(p.x-previous.x)*previous.k<w/2-20&&Math.abs(p.y-previous.y)*previous.k<h/2-20)return previous
+  const points=[...line,...trip.legs],xs=points.map(p=>p.x),ys=points.map(p=>p.y)
+  const l=Math.min(...xs),r=Math.max(...xs),u=Math.min(...ys),b=Math.max(...ys)
+  return trip.frame={x:(l+r)/2,y:(u+b)/2,k:Math.min(.28,(w-96)/(r-l),(h-94)/(b-u))}
+}
 export function mapView(canvas,s,large=false,d=null){
   const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height,p=s.player,q=destination(s)
-  const k=large?Math.min((w-28)/13600,(h-24)/15200):w/3250
-  const X=x=>(x-(large?6800:p.x))*k+w/2,Y=y=>(y-(large?6000:p.y))*k+h/2
+  const trip=itinerary(s.job),line=q?travelLine(s,d,q):[]
+  const focus=large&&trip&&canvas.dataset.city!=='true'?frame(trip,line,w,h,p):null
+  const k=focus?.k??(large?Math.min((w-28)/13600,(h-24)/15200):w/3250)
+  const X=x=>(x-(focus?.x??(large?6800:p.x)))*k+w/2,Y=y=>(y-(focus?.y??(large?6000:p.y)))*k+h/2
   if(large){
-    if(!layers.has('map')){
+    const key=focus?'trip':'map'
+    if(!layers.has(key)||focus&&layers.get(key)!==focus.layer){
       const bg=document.createElement('canvas');bg.width=w;bg.height=h
       roadMap(bg.getContext('2d'),X,Y,k)
-      layers.set('map',bg)
+      layers.set(key,bg)
+      if(focus)focus.layer=bg
     }
-    c.drawImage(layers.get('map'),0,0)
+    c.drawImage(layers.get(key),0,0)
   }else{
     if(!layers.has('mini')){
       const bg=document.createElement('canvas')
@@ -52,18 +77,26 @@ export function mapView(canvas,s,large=false,d=null){
   }
   if(large){
     for(const [name,x,y] of [['西 湖',3690,6810],['钱 塘 江',8640,9780],['武林',4700,3840],['城东',10920,1720],['滨江',9200,12200],['钱江新城',10300,5270],['奥体',12300,10040],['拱墅',4380,540]])label(name,X(x),Y(y),23)
-    for(const a of destinations)dot(a,4,'#eff1ed')
+    for(const a of destinations)if(!focus||a.kind==='food')dot(a,focus?4:2.7,a.kind==='food'?'#ffd799':'#eff1ed')
   }
   for(const a of sights){
     dot(a,large?7:4,gold)
     if(large&&['雷峰塔','大金球','杭州之门','断桥残雪','六和塔'].includes(a.name))label(a.name,X(a.x)+({大金球:-36,杭州之门:2,雷峰塔:-30}[a.name]||0),Y(a.y)+19,18,gold)
   }
   if(q){
+    if(trip?.legs.length){
+      c.save();c.beginPath()
+      for(const u of trip.legs)c.lineTo(X(u.x),Y(u.y))
+      c.setLineDash(large?[13,8]:[5,4])
+      c.strokeStyle=ink;c.lineWidth=large?9:4.5;c.stroke()
+      c.strokeStyle=gold;c.lineWidth=large?5:2.5;c.stroke()
+      c.restore()
+    }
     c.beginPath()
-    for(const u of travelLine(s,d,q))c.lineTo(X(u.x),Y(u.y))
+    for(const u of line)c.lineTo(X(u.x),Y(u.y))
     c.strokeStyle=ink;c.lineWidth=8;c.stroke()
     c.strokeStyle=mint;c.lineWidth=5;c.stroke()
-    dot(q,8,gold)
+    if(!trip)dot(q,8,gold)
   }
   if(!large&&s.flow){
     for(const v of s.flow.cars){
@@ -73,7 +106,17 @@ export function mapView(canvas,s,large=false,d=null){
       c.fillRect(X(e.a.x+e.dx*u)-1.7,Y(e.a.y+e.dy*u)-1.7,3.4,3.4)
     }
   }
-  if(large)spots.forEach((a,i)=>label(String(i+1),X(a.x),Y(a.y),24,mint))
+  if(large&&!trip)spots.forEach((a,i)=>label(String(i+1),X(a.x),Y(a.y),24,mint))
+  if(trip){
+    for(let i=trip.stops.length-1;i>=0;i--){
+      const a=trip.stops[i]
+      dot(a,large?16:6,i?gold:mint)
+      if(large){
+        c.font='bold 22px sans-serif';c.fillStyle=ink
+        c.fillText(String(i+s.job.step+1),X(a.x),Y(a.y))
+      }
+    }
+  }
   c.save();c.translate(X(p.x),Y(p.y));c.rotate(p.angle)
   c.fillStyle='#ff7259';c.strokeStyle='white';c.lineWidth=2
   c.beginPath();c.moveTo(13,0);c.lineTo(-9,9);c.lineTo(-5,0);c.lineTo(-9,-9);c.closePath();c.fill();c.stroke();c.restore()

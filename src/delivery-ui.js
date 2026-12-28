@@ -19,11 +19,11 @@ export function deliveryOffer(s){
       <div><b>送</b><span>${drop.name} <small>${drop.kind==='office'?'写字楼':gateNames[drop.gate]}</small></span></div>
     </div><p>${instruction}</p><small>现在 ${time(s.minute)}　原单最早 ${time(lead.deadline)} 到期</small>`+
     plans.map((plan,i)=>{
-      const path=plan.ids.map(id=>(id===o.from?'取 ':'送 ')+places[id].name).join(' → ')
-      const risk=plan.late?'有超时风险':plan.spare<=4?'原单时间紧':'预计能赶上'
+      const path=plan.ids.map(id=>(places[id].kind==='food'?'取 ':'送 ')+places[id].name).join(' → ')
+      const risk=plan.late?'合计超时约 '+plan.late+' 分钟':plan.spare<=4?'原单时间紧':'预计能赶上'
       const detour=plan.extra>30?'多跑 '+metres(plan.extra):'基本不绕路'
       return `<button class="option${i?'':' chosen'}" data-act="choice-${i}"><span>${i?'换个顺序':'接这单'} · ${detour}</span>
-        <small>${path}</small><small class="${plan.late?'red':plan.spare<=4?'goldtext':'green'}">原单预计晚到 ${plan.delay} 分钟 · ${risk}</small></button>`
+        <small>${path}</small><small class="${plan.late?'red':plan.spare<=4?'goldtext':'green'}">${plan.delay?'原单多用 '+plan.delay+' 分钟':'预计不耽误原单'} · ${risk}</small></button>`
     }).join('')+actions(btn('choice-'+plans.length,'不接，照原路线送'))
 }
 export function itinerary(j,compact=false){
@@ -46,7 +46,7 @@ export function deliveryStats(s){
 }
 export function deliveryTrip(s){
   const j=s.job,n=j.food.filter(o=>!o.receipt).length
-  return title('外卖行程 · '+n+' 单待送','meal')+itinerary(j)+
+  return title('外卖 · '+n+' 单待送','meal')+itinerary(j)+
     '<div id="deliveryStats" class="inset">'+deliveryStats(s)+'</div>'+
     '<small>取完才能送。调换顺序不会重置时限。取消剩余行程会扣 5 点服务分和 ¥4 调度费，已完成的单照常结算。</small>'+
     actions(btn('cancel','取消剩余订单')+btn('close','继续跑单','gold','route'),true)

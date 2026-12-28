@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {dist} from '../world.js'
 import {npcPose} from '../lanes.js'
-import {scooter} from './actors.js'
+import {scooter} from './scooter.js'
 import {sedan,enamel} from './motors.js'
 import {unitBox} from './shapes.js'
 
@@ -45,16 +45,16 @@ export function traffic(scene,night){
       m.rotation.y=-pos.angle
       obj.position.set(pos.x+.6,.305,pos.y-.65)
       obj.rotation.set(-Math.PI/2,0,-pos.angle,'YXZ')
-      obj.scale.set(bike?6.4:7.9,bike?2.35:4,1)
+      obj.scale.set(bike?3.92:7.9,bike?1.47:4,1)
       obj.updateMatrix()
       shadow.setMatrixAt(active++,obj.matrix)
       if(!v.braking||distance>370)continue
       const dx=Math.cos(pos.angle),dz=Math.sin(pos.angle)
       for(const sign of [-1,1]){
-        const x=bike?-6.48:-7.47,z=(bike?.68:2.14)*sign
-        obj.position.set(pos.x+x*dx-z*dz,bike?4.76:3.21,pos.y+x*dz+z*dx)
+        const x=bike?-3.34:-7.47,z=(bike?.245:2.14)*sign
+        obj.position.set(pos.x+x*dx-z*dz,bike?1.89:3.21,pos.y+x*dz+z*dx)
         obj.rotation.set(0,-pos.angle,0)
-        obj.scale.set(.31,bike?.49:.38,bike?.54:1.55)
+        obj.scale.set(.31,bike?.201:.38,bike?.261:1.55)
         obj.updateMatrix()
         brake.setMatrixAt(lights++,obj.matrix)
       }

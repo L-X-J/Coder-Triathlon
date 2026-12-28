@@ -181,6 +181,9 @@ export function releaseOrder(s){
     const unpaid=cents(roadCost(0,j.distance,j.rate)-posted(j,'cost'))
     if(unpaid>0)change(s,{money:-unpaid,label:'撤单前'+costName(s,0)})
   }
+  clearOrder(s)
+}
+function clearOrder(s){
   s.job=null
   if(needsRent(s,s.vehicle))switchVehicle(s,1)
   s.hail=newMarket(s.minute)
@@ -272,7 +275,7 @@ export function handOver(s){
   const result={k:0,distance:j.distance,fee:j.fee,tip:j.tip,work:j.spent,saved:j.saved,
     late:Math.max(...j.food.map(a=>a.receipt.late)),food:j.food}
   for(const key of ['net','earn','score','loss','cost','assist'])result[key]=posted(j,key)
-  releaseOrder(s)
+  clearOrder(s)
   dispatch(s)
   s.record=result
   return o.receipt
@@ -290,7 +293,7 @@ export function settle(s){
   change(s,{money:-cost,label:costName(s,j.k)})
   s.done++;s.total++;s.skills[j.k]++
   const result={k:j.k,...fareDetails(j),distance:j.distance,late,loss,cost,earn,fee:j.fee,tip:j.tip,work:j.spent||0,saved:j.saved||0,assist,score,net:cents(earn-cost-assist)}
-  releaseOrder(s)
+  clearOrder(s)
   dispatch(s)
   s.record=result
   return result

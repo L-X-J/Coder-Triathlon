@@ -5,7 +5,7 @@ License (ODbL) 1.0 at https://opendatacommons.org/licenses/odbl/1-0/
 See https://www.openstreetmap.org/copyright for attribution and licensing.
 The source extract came from Geofabrik at https://download.geofabrik.de/asia/china/zhejiang.html
 
-The derivative database is available in the game under 地图 → 地图数据 · ODbL.
+The map and street data can be downloaded in-game under 地图 → 地图数据 · ODbL and 街区.
 The local game coordinates approximate metres using these formulas.
 x = (longitude - 120.10) * 96200
 y = (30.31 - latitude) * 110900
@@ -23,6 +23,7 @@ It must not be used for real navigation.
 bays = additional curb stops [link index, signed distance from endpoint A].
 The sign indicates the side of the road. Restaurant and customer names,
 menus, and availability in the game are fictional.
-fronts = modelled infill lots [link index, signed distance from A, frontage,
+
+fronts.json = modelled infill lots [link index, signed distance from A, frontage,
 depth, neighbourhood style]. They are simulated, not surveyed footprints.
 Their placement uses the street, land-use, park, and water geometry.

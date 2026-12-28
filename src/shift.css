@@ -1,0 +1,97 @@
+.ownSelect select{width:min(75%,315px);min-width:0;font-size:15px}
+#setup input:disabled{opacity:.55}
+#loadingBar{height:10px;margin-top:13px}
+#vitals{display:flex;align-items:center;gap:3px;white-space:pre}
+.mapgrid .option [data-dist]{font-size:inherit}
+#vitals i{margin-left:4px;padding:1px 5px 3px;background:#29535a;color:var(--mint);border-radius:6px}
+#vitals.hungry i{background:var(--gold);color:#142c34}
+#speed{font-weight:600;cursor:pointer}
+#assist.on{border-color:var(--mint);background:#103d42f5;color:var(--mint)}
+.worklinks,.gears,.rolling{display:flex;align-items:center;gap:8px}
+.worklinks{margin:12px 0}
+.worklinks button,.gears button,.rolling button{font-weight:650;color:var(--mint);background:#254552;border:1px solid #76a7ae49;border-radius:9px}
+.worklinks button{flex:1;padding:8px 2px;font-size:15px}
+.order .vehicleHint{display:block;color:var(--mint);margin-top:3px}
+.rolling{justify-content:space-between;flex-wrap:wrap;position:sticky;top:-25px;background:#14393e;color:var(--mint);z-index:2;margin:-25px -26px 16px;padding:11px 24px;border-bottom:1px solid #417e76;font-size:15px}
+.rolling button{padding:5px 12px}
+#liveOffer{flex-basis:100%;font-size:14px;background:var(--gold);color:var(--dark)}
+.gears{margin:18px 0}
+.gears button{flex:1;padding:11px 2px 9px}
+.gears kbd{margin-left:7px;font-size:10px}
+.gears button[aria-pressed=true]{background:var(--mint);color:var(--dark)}
+#liveClock{white-space:nowrap}
+@media(max-width:600px),(max-height:540px){
+ .rolling{top:-18px;margin:-18px -16px 12px;padding:9px 15px;font-size:14px}
+ .rolling button{font-size:13px}
+ .worklinks button{font-size:14px}
+ .gears kbd{display:none}
+ .ownSelect select{font-size:14px}
+}
+@media(max-width:420px){
+ #vitals{gap:1px;letter-spacing:-.05em}
+ #vitals i{margin-left:2px}
+ .ownSelect{display:grid;grid-template-columns:auto minmax(0,1fr)}
+ .ownSelect select{width:100%}
+ #assist{font-size:15px}
+ .buttons .btn{padding-inline:9px}
+}
+@media(max-width:350px){
+ #driver,#camera{font-size:12px}
+ .driveBar{gap:5px}
+ #speed{font-size:13px}
+ #vitals{font-size:12px}
+ #liveClock{font-size:12px}
+ .gears{gap:4px}
+}
+
+@media (max-width:630px) and (orientation:portrait){
+  .dash{padding:6px 10px 7px}
+  #date{font-size:14px}
+  #vitals{font-size:13px}
+  .mission{top:calc(var(--up) + 91px);padding:8px 10px}
+  .mission strong,.mission small,#balance{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #balance{max-width:calc(100vw - 184px)}
+  .mission small{margin-top:4px}
+  #play.depart .guide{display:none}
+  .driveBar{gap:6px}
+}
+@media (max-width:390px) and (orientation:portrait){
+  .speed,.driveBar{top:calc(var(--up) + 160px)}
+}
+@media (max-width:369px) and (orientation:portrait){
+  .mission{top:calc(var(--up) + 90px);max-width:calc(100% - 154px)}
+  #vitals{font-size:12px}
+  #balance{font-size:17px}
+  .dash{padding:6px 8px 7px}
+  .hudbuttons{gap:5px}
+  .mission{padding-inline:7px}
+  #vitals i{padding-inline:3px}
+  #date{letter-spacing:-.02em}
+  .speed,.driveBar{top:calc(var(--up) + 155px)}
+}
+
+/* The same sequence numbers appear in the route card, directions and map. */
+.offerPay,.foodReceipts>div,.routeSteps>div{display:flex;align-items:center;gap:12px}
+.offerPay{justify-content:space-between;margin:14px 0;flex-wrap:wrap;gap:4px 10px}
+.offerPay strong{font-size:27px;color:var(--gold)}
+.routeSteps,.foodReceipts{border-radius:12px;margin:14px 0;background:var(--subtle);padding:3px 14px}
+.routeSteps>div,.foodReceipts>div{position:relative;padding:10px 0;line-height:1.5}
+.routeSteps>div+div,.foodReceipts>div+div{border-top:1px solid var(--line)}
+.routeSteps b{background:var(--raised);width:28px;height:28px;flex:none;display:grid;place-items:center;font-size:14px;border-radius:50%;color:var(--mint)}
+.routeSteps .now b,.offerPay+.routeSteps b{background:var(--gold);color:var(--dark)}
+.offerPay+.routeSteps>div+div b{background:var(--mint)}
+.routeSteps span,.foodReceipts span{font-size:16px;font-weight:690;flex:1}
+.routeSteps small,.foodReceipts small{display:block;font-weight:500}
+.routeSteps .past{opacity:.61}
+.routeSteps .now span{color:var(--gold)}
+.routeSteps .link{min-height:41px}
+.foodReceipts>div>.ico{color:var(--gold);flex:none}
+.foodReceipts b{color:var(--mint)}
+.mission.multi strong,.mission.multi small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:520px){
+ .routeSteps,.foodReceipts{padding:2px 10px}
+ .routeSteps>div,.foodReceipts>div{gap:8px}
+ .routeSteps span,.foodReceipts span{font-size:14px}
+ .mission.multi strong{font-size:14px}
+ .mission.multi small{font-size:12px}
+}

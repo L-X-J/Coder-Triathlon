@@ -1,0 +1,67 @@
+# 失业模拟器 · 杭州铁人三项
+
+**[在线游玩](https://game.icxl.net/)** · [玩家手册](docs/guide.md) · [本地运行](#本地运行) · [许可与商用](#许可与商用)
+
+刚交回工牌，房贷还有十天就要扣款。午高峰还能多接一单，但滨江的面试也快开始了。你会怎么安排失业后的第一个月？
+
+[![游戏标题画面，西湖落日下骑手在雷峰塔对岸等单](docs/title.jpg)](https://game.icxl.net/)
+
+## 在杭州过 30 天
+
+- **送外卖**。等出餐、拼顺路单、过门禁。两份餐各有送达时间，先取哪一份、先送哪一家都由你决定。
+- **送快递**。没钱租车时，可以先借站点的配送车。核对面单，安排两站派件，遇到收件人失联再决定怎么办。
+- **开网约车**。高峰去哪里找客，平峰要不要空驶，乘客临时加途经点接不接，都影响当天的收入。
+- **回家结账**。吃饭、休息、还贷、陪家人，也可以抽时间去滨江找工作。撑过 30 天后能继续下个月，接受录用也能结束本局。
+
+只想看风景？在标题页点「逛杭州」，无需建档就能游览 10 处地标，切换白天、黄昏和夜景。
+
+## 第一次上路
+
+电脑用 **WASD** 或方向键驾驶，按 **E** 互动、**M** 打开地图、**C** 切换镜头、**Esc** 暂停。手机用左下摇杆和右侧按钮。第一次手动驾驶建议把时间调到 5× 或 10×。支持智驾的车辆可按空格切换，到站后仍要自己取送货。
+
+存档只在当前浏览器的 `localStorage` 中。换设备、换域名或清除网站数据都会影响读档。临时离开前请先暂停，切到后台后游戏时间仍可能继续。详见[操作、计价与存档说明](docs/guide.md)。
+
+## 本地运行
+
+使用 Node.js 22.12+ 或 24 和 npm。项目基于 Vite、JavaScript 和 Three.js，无需数据库、API 密钥或游戏服务器。
+
+```sh
+git clone https://github.com/L-X-J/Coder-Triathlon.git
+cd Coder-Triathlon
+npm ci
+npm run dev
+```
+
+打开终端显示的本地网址。支持 WebGL 2 的浏览器会显示三维街景，缺少支持时会切换到平面地图。
+
+```sh
+npm run build
+npm run preview
+```
+
+构建产物在 `dist/`。预览时可以分别点「开始游戏」和「逛杭州」，确认能进入角色创建和观景模式。
+
+## 代码导航
+
+| 想改什么 | 从哪里开始 |
+| --- | --- |
+| 开局、剧情与家庭选择 | [建档](src/creation.js)、[序章](src/opening.js)、[家庭](src/family.js) |
+| 店铺、派单和收入 | [店铺](src/stores.js)、[配送](src/delivery.js)、[计价](src/fares.js)、[账本](src/economy.js) |
+| 杭州路网与驾驶 | [地图](src/world.js)、[导航](src/navigator.js)、[行驶](src/simulation.js)、[碰撞](src/physics.js) |
+| 街景与标题画面 | [渲染器](src/renderer.js)、[三维场景](src/scene/)、[布景渲染入口](artwork/stills.js) |
+| 存档和旧版迁移 | [存储](src/storage.js)、[后台计时](src/background.js) |
+
+## 发布与贡献
+
+Cloudflare Pages 项目 `coder-triathlon` 监听此仓库的 `main` 分支。推送或合并到 `main` 后，Pages 在仓库根目录执行 `npm run build`，将 `dist/` 发布到 [game.icxl.net](https://game.icxl.net/)。静态响应头由 [public/_headers](public/_headers) 配置。其他分支不会自动发布。
+
+欢迎[反馈问题](https://github.com/L-X-J/Coder-Triathlon/issues)或提交 Pull Request。请附复现步骤、浏览器和验证结果，截图时遮住个人信息。修改存档或地点编号时请检查旧档能否继续。提交前请确认有权按本项目许可提供相关改动，并注明第三方素材来源。
+
+## 许可与商用
+
+原创部分采用[声笺](https://github.com/L-X-J/VoiceMinutes)使用的 Sustainable Use License 1.0，并附加**免费游戏商用授权**。本项目公开源码，保留对付费游戏商业使用的限制。
+
+- 允许学习、修改和企业内部使用，也允许免费游戏通过广告或赞助获得收入。分发时请附上许可并保留版权声明，修改版须显著标明改动。
+- 付费游戏商用须事先与 [L-X-J](https://github.com/L-X-J) 协商并取得授权。可通过 [GitHub Issues](https://github.com/L-X-J/Coder-Triathlon/issues/new) 联系。具体条款见 [LICENSE](LICENSE)。
+- 地图数据 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，来自 [Geofabrik 浙江提取包](https://download.geofabrik.de/asia/china/zhejiang.html)。[衍生数据库](src/hangzhou.json) 依 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供，详见[地图说明](public/map-data.txt)。路网为游戏做过简化，请勿用于现实导航。
+- Three.js 遵循 [MIT 许可](public/Three-LICENSE.txt)。第三方组件保留各自许可。

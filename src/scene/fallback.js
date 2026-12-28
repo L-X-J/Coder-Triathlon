@@ -1,0 +1,116 @@
+import {hasArrow} from '../signals.js'
+import {roadMap} from '../map.js'
+import {places,blocks,dist,roads,signaled,light,signalClock} from '../world.js'
+import {destination} from '../economy.js'
+import {lanes,bikeCentre,divider,shoulder,roadHalf,hold,incoming,pointAt,solidStart,npcPose,playerPose} from '../lanes.js'
+import {laneGuide} from '../navigator.js'
+
+function streets(c,s,k){
+  const near=roads.filter(e=>Math.abs(e.a.x-s.player.x)<e.length+innerWidth/k&&Math.abs(e.a.y-s.player.y)<e.length+innerHeight/k)
+  const line=(e,dir,side,width,color,start=0,end=e.length)=>{
+    const a=pointAt(e,dir,start,side),b=pointAt(e,dir,end,side)
+    c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y)
+    c.lineWidth=width;c.strokeStyle=color;c.stroke()
+  }
+  c.lineCap='round'
+  for(const e of near)line(e,1,0,roadHalf*2+7,'#d5cbb5')
+  for(const e of near)line(e,1,0,roadHalf*2,'#465367')
+  c.lineCap='butt'
+  for(const e of near)for(const dir of [-1,1]){
+    const n=incoming(e,dir),stop=e.length-hold(n,e)+8
+    const until=n.edges.length>2?e.length-solidStart(e,n):e.length-24
+    line(e,dir,bikeCentre,7,'#346866',24,e.length-24)
+    line(e,dir,shoulder,.52,'#f4ecd8',24,e.length-24)
+    line(e,dir,.66,.61,'#ffc44f',24,e.length-24)
+    c.setLineDash([6,6])
+    line(e,dir,divider,.56,'#f4ecd8',24,until)
+    c.setLineDash([])
+    if(n.edges.length<3)continue
+    line(e,dir,divider,.62,'#f4ecd8',until,stop)
+    line(e,dir,13,25,'#f4ecd8',stop,stop+1.3)
+    for(let y=-23;y<24;y+=3.5)line(e,dir,y,1.6,'#bdbfc0',stop+4,stop+10)
+    if(signaled(n)){
+      const lamp=pointAt(e,dir,stop+7,27)
+      c.beginPath();c.arc(lamp.x,lamp.y,3.7,0,Math.PI*2)
+      c.fillStyle=light(n,signalClock(s)).h===e.h?'#50ff8b':'#ff4942';c.fill()
+      c.strokeStyle='#132338';c.lineWidth=1;c.stroke()
+      if(s.vehicle===2&&hasArrow(n,e)){
+        c.save();c.translate(lamp.x,lamp.y);c.rotate(Math.atan2(e.dy*dir,e.dx*dir)+Math.PI/2)
+        c.font='bold 10px sans-serif';c.lineWidth=2.6
+        c.strokeText('➜',4,3.3);c.fillText('➜',4,3.3)
+        c.restore()
+      }
+    }
+  }
+}
+function vehicle(c,p,bike,color,braking,main=false,helmet=true){
+  c.save();c.translate(p.x,p.y);c.rotate(p.angle)
+  const w=bike?4.6:6.9,l=bike?12:14.7
+  const box=(x,y,b,h,fill)=>{c.fillStyle=fill;c.fillRect(x,y,b,h)}
+  box(-l/2-.4,-w/2+.7,l+.6,w,'#0c1828a8')
+  if(bike){
+    box(-6,-.8,11.8,1.6,'#101927')
+    box(-5.5,-2.2,4,4.4,color)
+    box(-1,-1.6,4,3.2,color)
+    box(3,-2,.65,4,'#12223b')
+    c.beginPath();c.arc(1,0,1.6,0,Math.PI*2);c.fillStyle=helmet?'#fff8d8':'#d27d54';c.fill()
+  }else{
+    box(-7.25,-3.4,14.5,6.8,color)
+    box(-4.3,-2.85,8.7,5.7,'#183246')
+    box(-3,-2.4,5.1,4.8,color)
+    if(main)box(-1.9,-1.72,1.8,3.44,'#effff0')
+    for(const side of [-2.2,2.2]){
+      box(6.5,side-.77,1,1.54,'#fffedc')
+      box(-7.65,side-.89,1.2,1.78,braking?'#ff180d':'#9d3835')
+    }
+  }
+  if(main){
+    c.lineWidth=.68;c.strokeStyle='#fffdb1'
+    c.beginPath();c.arc(0,0,10,0,Math.PI*2);c.stroke()
+    c.fillStyle='#fffdb1';c.beginPath();c.moveTo(14,0);c.lineTo(9,-2.6);c.lineTo(9,2.6);c.fill()
+  }
+  c.restore()
+}
+export function fallback(canvas){
+  const c=canvas.getContext('2d')
+  function resize(){
+    const r=Math.min(devicePixelRatio||1,2)
+    canvas.width=innerWidth*r;canvas.height=innerHeight*r
+    canvas.style.width=innerWidth+'px';canvas.style.height=innerHeight+'px'
+    c.setTransform(r,0,0,r,0,0)
+  }
+  resize();addEventListener('resize',resize)
+  function draw(s,t,move,d){
+    const p=playerPose(s),goal=destination(s),k=innerWidth>700?2.55:1.95
+    const X=x=>(x-p.x)*k+innerWidth*.5,Y=y=>(y-p.y)*k+innerHeight*.5
+    if(d)d.yaw=0
+    roadMap(c,X,Y,k)
+    for(const [x,z,w,b,a] of blocks){
+      if(Math.abs(x-p.x)>innerWidth/k||Math.abs(z-p.y)>innerHeight/k)continue
+      c.save();c.translate(X(x),Y(z));c.rotate(a*Math.PI/180)
+      c.fillStyle='#736958';c.fillRect(-w*k/2,-b*k/2,w*k,b*k)
+      c.fillStyle='#dac9ab';c.fillRect(-w*k/2,-b*k/2-7,w*k,b*k)
+      c.restore()
+    }
+    c.save()
+    c.translate(innerWidth*.5,innerHeight*.5);c.scale(k,k);c.translate(-p.x,-p.y)
+    streets(c,s,k)
+    if(goal){
+      c.beginPath()
+      for(const u of laneGuide(s,d,goal))c.lineTo(u.x,u.y)
+      c.setLineDash([7,3]);c.lineWidth=1.75;c.strokeStyle='#6affd7';c.stroke();c.setLineDash([])
+    }
+    const paints=['#ffdd8b','#73a0d1','#d45444','#b7c3d8','#e5e2cd']
+    for(const v of s.flow?.cars||[])vehicle(c,npcPose(v),v.lane===2,paints[v.id%paints.length],v.braking)
+    vehicle(c,p,s.vehicle!==2,['#ffb129','#398fe5','#16bfad'][s.vehicle],false,true,s.helmet)
+    c.restore()
+    for(const q of places){
+      if(dist(p,q)>800)continue
+      c.fillStyle='#14243d';c.fillRect(X(q.x)-43,Y(q.y)-46,86,24)
+      c.textAlign='center';c.font='bold 14px sans-serif'
+      c.fillStyle=q===goal?'#ffcd44':'#ffffff'
+      c.fillText(q.name,X(q.x),Y(q.y)-28)
+    }
+  }
+  return {draw,resize,orbitAt(){},reset(){},is3D:false}
+}

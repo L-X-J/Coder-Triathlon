@@ -1,0 +1,14 @@
+node_modules
+dist
+.wrangler
+.DS_Store
+.env*
+playwright-report
+test-results/
+*.log
+.dev.vars*
+
+# Production audio and rendered scenes live in public/.
+/assets/originals/
+/assets/archive/
+/promo/

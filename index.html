@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#10242c">
+<title>失业模拟器 · 杭州铁人三项</title>
+<link rel="icon" type="image/svg+xml" href="/bolt.svg">
+<link rel="preload" as="image" href="/story/lake.webp">
+<style>
+html,body{margin:0;background:#0b1f2b}
+#boot{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at top,#234859,#0b1f2b 80%);color:#fff9e9;font:600 16px system-ui,sans-serif}
+#boot>div{width:min(370px,76vw)}
+#boot h1{font-size:clamp(24px,6vw,36px);letter-spacing:.09em;margin:9px 0 30px}
+#boot strong,#boot small{color:#ffc452}
+#boot span{display:flex;justify-content:space-between;font-size:14px;color:#b3c9ce}
+#boot a{color:#71e3c4}
+progress{width:100%;height:8px;border:none;appearance:none;-webkit-appearance:none;background:#35515e;accent-color:#71e3c4;border-radius:6px;overflow:hidden}
+progress::-webkit-progress-bar{background:#35515e}
+progress::-webkit-progress-value{background:#71e3c4;transition:width .16s}
+progress::-moz-progress-bar{background:#71e3c4}
+</style>
+</head>
+<body>
+<div id="boot" role="status"><div><small>杭州 · 铁人三项</small><h1>失业<strong>模拟器</strong></h1>
+<span><b id="bootStage">正在载入游戏</b><b id="bootPct"></b></span>
+<progress max="100" aria-label="游戏加载进度"></progress>
+<noscript>需要启用 JavaScript 才能进入杭州。</noscript></div></div>
+<main id="app" hidden>
+  <section id="home">
+    <div class="lake"></div><div id="lights"></div>
+    <div class="brand">
+      <div class="place"><span data-icon="pin"></span>杭州 <i></i> 铁人三项</div>
+      <h1><span>失业</span><b>模拟器</b></h1>
+      <div class="jobs"><span data-icon="meal"></span>送外卖<i></i><span data-icon="box"></span>送快递<i></i><span data-icon="car"></span>跑网约车</div>
+    </div>
+    <div class="menu" id="menu"></div>
+    <footer><span data-icon="disk"></span><span id="saved">进度仅保存在本机</span><button data-act="forget" id="forget" hidden>清除存档</button></footer>
+  </section>
+  <section id="play" hidden>
+    <canvas id="city" aria-label="杭州街区"></canvas>
+    <div id="hud"></div><div id="controls"></div>
+    <div id="tour" hidden></div>
+    <div id="toast" role="status"></div>
+  </section>
+  <div class="utility" id="utility"></div>
+  <div id="overlay" hidden></div>
+</main>
+<script type="module" src="/src/boot.js"></script>
+</body>
+</html>

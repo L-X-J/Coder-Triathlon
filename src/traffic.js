@@ -1,4 +1,4 @@
-import {nearest,dist,police,clamp} from './world.js'
+import {nearest,dist,police,clamp,roads} from './world.js'
 import {placeVehicle} from './physics.js'
 import {change,dispatch,roadCost,costName,releaseOrder} from './economy.js'
 
@@ -30,7 +30,7 @@ function deduct(s,points){
   }
   return true
 }
-export function ticket(s,type,how){
+export function ticket(s,type,how,evidence){
   const car=s.vehicle===2
   if(s.stop||!rules[type]||(car?type==='helmet':!rules[type][1]))return
   const [label,bikeFine,autoFine,pts,lesson]=rules[type]
@@ -38,6 +38,11 @@ export function ticket(s,type,how){
   const fine=car?autoFine:type==='helmet'?[20,30,50][Math.min(2,prior)]:bikeFine
   const item={type,label,car,day:s.day,at:s.minute,road:nearest(s.player).name,how,
     fine,points:car?pts:0,paid:false,prior}
+  if(car&&evidence){
+    item.evidence=evidence.frames
+    item.road=roads[evidence.edge].name
+    item.at=evidence.frames[2].t/6
+  }
   s.tickets.push(item)
   if(car){
     item.how='electronic'
@@ -50,9 +55,9 @@ export function ticket(s,type,how){
   s.stop={step:0,lesson}
   return {text:'交警示意靠边'}
 }
-export function inspect(s,type,n){
+export function inspect(s,type,n,evidence){
   if(s.stop)return
-  if(s.vehicle===2)return ticket(s,type,'electronic')
+  if(s.vehicle===2)return ticket(s,type,'electronic',evidence)
   const visible=n&&dist(s.player,n)<90&&police(n,s.day)
   const hidden=s.job ? .68 : .47
   if(visible||Math.random()<hidden)return ticket(s,type,visible?'patrol':'hidden')

@@ -17,7 +17,7 @@ import {fresh,dispatch,accept,change,settle,handleParcel,offerDelivery,decideDel
   cash,time,modes,HOURS,repeatJobs,chooseVehicle,rent,eat,setRate,updateShift,releaseOrder,refreshApproaches} from './economy.js'
 import {story,parcel,kitchen,gate,extraStop,stack,incident,ready} from './stories.js'
 import {ensureTraffic} from './flow.js'
-import {newDrive,drive,arrived,droppingOff,waitForDropoff,autopilot,range,selectLane,toggleWrong} from './simulation.js'
+import {newDrive,drive,arrived,droppingOff,waitForDropoff,autopilot,range,selectPass,toggleWrong} from './simulation.js'
 import {mapView} from './map.js'
 import {enrol,trainingText} from './licence.js'
 import {unpaid,payTickets} from './traffic.js'
@@ -712,11 +712,12 @@ function doAction(act){
     case 'driver':show('driver',ui.driving(s));return
     case 'camera':
       if(!view.is3D)return
-      s.camera=s.camera==='sky'?'follow':'sky'
+      s.camera=s.camera==='first'?'sky':s.camera==='sky'?'follow':'first'
       view.reset();save();renderUI()
       return
     case 'shift':{
-      const message=selectLane(s,d,i)
+      if(s.vehicle===2)return
+      const message=selectPass(s,d,i)
       if(!d.auto&&s.job&&!arrived(s))s.job.cruise=false
       if(message){save();renderUI();toast(message,2100)}
       return
@@ -909,8 +910,8 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyC')doAction('camera')
   if(e.code==='KeyH')doAction('helmet')
   if(e.code==='KeyL')doAction('lane')
-  if(e.code==='KeyQ')doAction('shift-0')
-  if(e.code==='KeyR')doAction('shift-1')
+  if(s.vehicle!==2&&e.code==='KeyQ')doAction('shift-0')
+  if(s.vehicle!==2&&e.code==='KeyR')doAction('shift-1')
   if(e.code==='KeyE')doAction(s.job&&arrived(s)?'interact':el('action').dataset.act)
   if(e.code==='Space'){e.preventDefault();toggleAuto()}
 })

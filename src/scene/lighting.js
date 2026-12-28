@@ -59,13 +59,13 @@ export function streetGlow(scene){
         ground(g.x,g.y,51,34,Math.atan2(e.dy,e.dx),0xffd48c,rain?.51:.42)
       }
     }
-    function vehicle(pos,bike,brake){
+    function vehicle(pos,bike,brake,inside=false){
       const dx=Math.cos(pos.angle),dz=Math.sin(pos.angle)
       const front=bike?2.45:7.41,back=bike?-3.38:-7.56
       const rear=(camera.position.x-pos.x)*dx+(camera.position.z-pos.y)*dz<0
       const col=rear?0xff3316:0xffffe6
       const v=rear?back:front
-      for(const sign of bike?[0]:[-1,1]){
+      if(!inside)for(const sign of bike?[0]:[-1,1]){
         const w=sign*2.28
         shine(pos.x+dx*v-dz*w,bike?rear?1.89:4.13:3.32,pos.y+dz*v+dx*w,rear?5.65:6.7,col,rear&&!brake?.21:.54)
       }
@@ -75,7 +75,7 @@ export function streetGlow(scene){
         ground(pos.x-dx*tail,pos.y-dz*tail,rain?16:10,6.9,pos.angle,0xff2715,brake?.44:.21)
       }
     }
-    vehicle(playerPose(s),s.vehicle!==2,true)
+    vehicle(playerPose(s),s.vehicle!==2,true,s.camera==='first')
     for(const v of s.flow?.cars||[]){
       const pos=npcPose(v)
       if(dist(s.player,pos)<316)vehicle(pos,v.lane===2,v.braking)

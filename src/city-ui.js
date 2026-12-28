@@ -13,6 +13,8 @@ import {nextPickup,earliestDue} from './delivery.js'
 import {travelLine,nextLane} from './navigator.js'
 import {arrived,droppingOff,dropoffSeconds,approach,range,guidance} from './simulation.js'
 import {training,trainingText,courseDays,courseCost,canStartToday} from './licence.js'
+import {driver} from './physics.js'
+import {validFrame,lineDistance} from './red-light.js'
 import {stageText,unpaid} from './traffic.js'
 import mapData from './hangzhou.json?url'
 import streetsData from './scene/fronts.json?url'
@@ -21,7 +23,7 @@ export function hud(is3D){
   return `<div class="glass dash"><div id="date"></div><button data-act="ledger" id="balance"></button><button id="vitals" data-act="food" aria-label="吃饭恢复体力" title="靠边吃饭"></button></div>
     <div class="hudbuttons">${sq('ledger','wallet','家庭账本')+sq('map','map','杭州地图')+sq('pause','pause','暂停')}</div>
     <button class="glass minimap" data-act="map" aria-label="展开地图"><canvas width="152" height="94" id="mini"></canvas><span id="area"></span></button>
-    <div class="driveBar">${is3D?'<button class="glass" id="camera" data-act="camera" aria-label="切换跟车或俯视镜头"></button>':''}
+    <div class="driveBar">${is3D?'<button class="glass" id="camera" data-act="camera" aria-label="切换跟车、第一人称或俯视镜头"></button>':''}
     <button id="driver" data-act="driver" class="glass" title="驾驶设置"></button></div>
     <button class="glass speed" id="speed" data-act="rates" aria-label="调整时间倍率" title="实时调速（数字 1–5）"></button>
     <a class="attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
@@ -29,10 +31,10 @@ export function hud(is3D){
 }
 export function controls(){
   return `<div id="stick"><i>▲</i><i>▶</i><i>▼</i><i>◀</i><b id="nub"></b></div>
-    <div class="glass shortcut"><kbd>WASD</kbd> 移动 <kbd>M</kbd> 地图 <kbd>Esc</kbd> 暂停</div>
+    <div class="glass shortcut"><kbd>WASD</kbd> 驾驶 <kbd>C</kbd> 镜头 <kbd>M</kbd> 地图 <kbd>Esc</kbd> 暂停</div>
     <div class="glass laneSwitch" id="lanes" hidden>
-      <button data-act="shift-0" id="inner" aria-label="切入内道，直行或左转"><span>↰ ↑</span>内道 <kbd>Q</kbd></button>
-      <button data-act="shift-1" id="outer" aria-label="切入外道，直行或右转"><span>↑ ↱</span>外道 <kbd>R</kbd></button>
+      <button data-act="shift-0" id="inner" aria-label="从左侧超车"><span>↖</span>超车 <kbd>Q</kbd></button>
+      <button data-act="shift-1" id="outer" aria-label="安全靠右"><span>↘</span>靠右 <kbd>R</kbd></button>
     </div>
     <div class="buttons"><button id="assist" class="btn"></button><button id="action" class="btn gold"></button></div>`
 }
@@ -44,6 +46,7 @@ function set(id,html){
 export function updateHud(s,d,t){
   const p=s.player,j=s.job,target=destination(s)
   const line=target?travelLine(s,d,target):[]
+  el('play').classList.toggle('cockpit',s.camera==='first'&&!!el('camera'))
   el('play').classList.toggle('depart',s.day===1&&!s.total&&dist(p,spots[0])<85&&!d.moved)
   const at=arrived(s),visit=destinations.findIndex(q=>dist(p,q)<=range)
   set('date','第 '+s.day+' 天　'+time(s.minute)+'　'+s.weather)
@@ -51,19 +54,12 @@ export function updateHud(s,d,t){
   set('vitals',icon('bolt')+' '+s.energy+'　'+icon('star')+' '+s.score+'　'+icon('heart')+' '+s.family+' <i>'+icon('meal')+'</i>')
   el('vitals').classList.toggle('hungry',hungry(s)||s.energy<=20)
   set('area',nearest(p).name||district(p))
-  if(el('camera'))set('camera',s.camera==='sky'?'2.5D 俯视':'3D 跟车')
+  if(el('camera'))set('camera',s.camera==='first'?'第一人称':s.camera==='sky'?'2.5D 俯视':'3D 跟车')
   set('driver',s.wrong?'<span class="red">逆行中</span>':s.vehicle!==2&&!s.helmet?'<span class="red">没戴盔</span>':s.vehicle===2?'驾驶 · '+s.license+'分':'驾驶')
   const car=s.vehicle===2
-  el('lanes').hidden=!car&&s.wrong
-  const track=car?s.lane:s.pass?0:1
-  for(const [i,id] of ['inner','outer'].entries()){
-    const button=el(id)
-    const label=car?(i?'外道':'内道'):(i?'靠右':'超车')
-    const arrow=car?(i?'↑ ↱':'↰ ↑'):(i?'↘':'↖')
-    set(id,'<span>'+arrow+'</span>'+label+' <kbd>'+(i?'R':'Q')+'</kbd>')
-    button.setAttribute('aria-label',car?(i?'切入外道，直行或右转':'切入内道，直行或左转'):i?'安全靠右':'从左侧超车')
-    button.setAttribute('aria-pressed',String(i===track&&!s.wrong))
-  }
+  el('lanes').hidden=car||s.wrong
+  el('inner').setAttribute('aria-pressed',String(!!s.pass))
+  el('outer').setAttribute('aria-pressed',String(!s.pass))
   set('speed','<b>'+Math.round(d.kmh)+'</b> km/h <span>'+s.config.rate+'× ▾</span>')
   const task=j?.parcels?parcelTask(j):j?(j.step&&j.step<j.points.length-1&&j.k===2?'接朋友':(nextPickup(j)?pickup:delivery)[j.k]):target?(stops[s.waypoint]||(target.kind==='sight'?'观景':'附近单')):'平台派单'
   const due=j?earliestDue(j)-s.minute:0
@@ -95,20 +91,21 @@ export function updateHud(s,d,t){
   const must=need>=0&&need!==s.lane
   const direction=need<0?'':need?'外道':'内道'
   const solid=s.vehicle===2&&!s.wrong&&inSolid(e,n,gap)
-  const parking=s.wrong?'先结束逆行':s.lateral?'等变道完成':s.lane===0?(solid?'过实线后绕回外道':'请提前切到外道 · R'):'外道黄圈内停稳'
+  const parking=s.wrong?'先结束逆行':s.lateral?'等变道完成':s.lane===0?(solid?'过实线后绕回外道':'向右并入外道 →'):'外道黄圈内停稳'
   const guide=curb&&!at&&cue?.turn!=='掉头'?'<div class="glass guide">'+parking+'</div>':cue?`<div class="glass guide">${cue.metres?metres(cue.metres)+'　':''}${cue.turn}${cue.road?' · '+cue.road:''}${direction?'　<span class="'+(must?'goldtext':'green')+'">'+direction+'</span>':''}</div>`:''
-  const lanes=el('lanes')
-  lanes.classList.toggle('solid',solid)
-  lanes.dataset.limit=!car?'':solid?'实线禁变道':n.edges.length>=3&&gap<215&&gap>34?'内禁右 · 外禁左':''
   const reasons={queue:'跟车排队',exit:'出口有车，等候通行',yield:'路口让行',merge:'等待并线',impact:'碰撞停车',backing:'退让中，等前车通过'}
   const state=d.recovered>0?'已退到路口前，重新通行':reasons[d.reason]||
-    (s.pass?s.pass.returning?'等空位靠右':'超车中':d.reroute>0?'已重新规划':s.lateral?'变道中':solid?'实线禁变道':'')
+    (s.pass?s.pass.returning?'等空位靠右':'超车中':d.reroute>0?'已重新规划':s.lateral?'变道中':solid?'实线禁变道':car&&!s.wrong&&!s.turn?(s.lane?'外道 ↑ ↱':'内道 ↰ ↑'):'')
   let status=''
   if(signaled(n)&&gap>=hold(n,e)-10&&gap<245){
     const l=light(n,t),red=l.h!==e.h
     const arrow=s.vehicle===2&&hasArrow(n,e)
     const right=arrow?'<span class="'+(red?'red':'green')+'"> ↱ 右转'+(red?'红灯':'绿灯')+'</span>':red&&canTurnRight(n,e)?' · 右转让行':''
     status=`<span class="${red?'red':'green'}">● ${red?'红灯':'绿灯'} ${Math.ceil(l.left*10/s.config.rate)}s</span>${right}`
+  }
+  if(status&&s.camera==='first'&&!s.turn&&gap<hold(n,e)+26){
+    const remaining=lineDistance(driver(s),n)
+    status+=remaining<0?' · 已越线':' · 距线 '+remaining.toFixed(1)+' m'
   }
   if(state)status+=(status?'　':'')+state
   set('signal',guide+(status?'<div class="glass roadstate">'+status+'</div>':''))
@@ -154,15 +151,32 @@ export function driving(s){
   return title('驾驶设置',jobIcons[s.vehicle])+
     `<p>${contractText(s,s.vehicle)}<br>最高 ${topSpeed(s)} km/h${s.vehicle===0&&hasAssist(s)?' · 智驾 25 km/h':''}　${s.weather==='雨'?'下雨了，路滑减速。':''}</p>
     <div class="inset">${row('行驶方向',s.wrong?'正在逆行':'靠右行驶',s.wrong?'red':'green')}${car?row('驾驶分',s.license+' / 12'):row('头盔',s.helmet?'已戴好':'未佩戴',s.helmet?'green':'red')}</div>
-    <p>${car?'内道直行或左转，外道直行或右转。按 Q / R 或点车道键提前变道。实线变道、违反禁转标志罚 ¥100 记 1 分，逆行罚 ¥200 记 3 分，闯红灯罚 ¥150 记 6 分。电子抓拍自动扣款记分。':'在绿色车道内，遇到慢车会找空位超车。按 Q 或点「超车」从左侧通过，按 R 提前靠右。路口等前车先走。逆行、闯红灯、不戴头盔可能被拦停，路边没人也可能被抓拍。'}</p>
-    <p>普通红灯可让行后右转，汽车遇红色右转箭头需停车。碰撞会扣体力。</p>
+    <p>${car?'内道直行或左转，外道直行或右转。用 ← →、A / D 或左右推摇杆提前变道，路口按住对应方向转弯。实线变道、违反禁转标志罚 ¥100 记 1 分，逆行罚 ¥200 记 3 分，闯红灯罚 ¥150 记 6 分。电子抓拍自动扣款记分。':'在绿色车道内，遇到慢车会找空位超车。按 Q 或点「超车」从左侧通过，按 R 提前靠右。路口等前车先走。逆行、闯红灯、不戴头盔可能被拦停，路边没人也可能被抓拍。'}</p>
+    <p>普通圆灯红灯时右转须让行，汽车遇红色右转箭头需停车。红灯请停在线前。游戏依次记录线前、整车越线、继续前移三个位置。碰撞会扣体力。</p>
     <p class="notice">${hasAssist(s)?'L2.9智驾会选道、让行和跟车。开启时驾驶体力消耗减少 35%，用过智驾的订单另扣 7.5%。':car?'原月薪低于 ¥15,000 的自有车和普通租车仅限手动驾驶。':'普通电动车和站点配车仅限手动驾驶，租用智驾款可开启 L2.9智驾。'}</p>`+
     actions(btn('garage','我的车辆','','car')+btn('rates','调速 · '+s.config.rate+'×','','clock'),true)+
     actions((car?'':btn('helmet',s.helmet?'摘下头盔':'戴好头盔',s.helmet?'':'teal'))+
       btn('lane',s.wrong?'回到右侧':'切入逆向车道',s.wrong?'teal':''),!car)+
     actions(btn('tickets','违章记录 · '+unpaid(s).length+' 条待处理','','book')+btn('close','回到路上','gold'))
 }
-const record=t=>`<div class="fine"><small>第 ${t.day} 天　${time(t.at)} · ${t.road} · ${t.how==='electronic'?'电子抓拍 · 已自动扣款记分':t.how==='camera'?'抓拍':'现场'}</small>${row((t.car?'网约车':'电动车')+' · '+t.label,cash(t.fine)+(t.points?' / '+t.points+' 分':''),t.paid?'':'red')}</div>`
+function evidence(frames){
+  if(!Array.isArray(frames)||frames.length!==3||!frames.every(validFrame))return ''
+  const labels=['停止线前','整车越线','继续前移']
+  return '<details><summary>查看红灯抓拍示意</summary><div class="captures">'+frames.map((f,i)=>{
+    const tenths=Math.floor(f.t*100)%600
+    const stamp=time(f.t/6)+':'+(tenths/10).toFixed(1).padStart(4,'0')
+    return `<div><svg viewBox="0 0 42 48" aria-hidden="true">
+      <rect width="42" height="48" rx="2" fill="#314352"/>
+      <path d="M1 26H41 M13 26V48 M29 26V48" stroke="#ebf3ee" stroke-width=".9"/>
+      <g transform="translate(${21+f.side-frames[0].side} ${26-f.u}) rotate(${f.angle*180/Math.PI})">
+        <rect x="-3.55" y="-7.55" width="7.1" height="15.1" rx="1.6" fill="#76efcf"/>
+        <path d="M-3 -4H3L2 -2H-2Z M-2 3H2L3 5H-3Z" fill="#15344a"/>
+      </g>
+      <circle cx="5" cy="5" r="2.4" fill="#ff514c"/>
+    </svg>${labels[i]}<small>${stamp}</small></div>`
+  }).join('')+'</div></details>'
+}
+const record=t=>`<div class="fine"><small>第 ${t.day} 天　${time(t.at)} · ${t.road} · ${t.how==='electronic'?'电子抓拍 · 已自动扣款记分':t.how==='camera'?'抓拍':'现场'}</small>${row((t.car?'网约车':'电动车')+' · '+t.label,cash(t.fine)+(t.points?' / '+t.points+' 分':''),t.paid?'':'red')}${evidence(t.evidence)}</div>`
 function due(s){
   const items=unpaid(s)
   const points=items.reduce((v,t)=>v+t.points,0)

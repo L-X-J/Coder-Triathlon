@@ -1,3 +1,4 @@
+import {minRadius} from './chassis.js'
 import {along,clamp,nearest,nodes,offset,other,roads} from './world.js'
 
 // The street meshes and vehicle models share a magnified cross-section for
@@ -15,7 +16,7 @@ export const laneOf=s=>s.vehicle===2?s.lane??1:2
 export const forwardU=(p,e,dir)=>dir>0?offset(p,e):e.length-offset(p,e)
 export const pointAt=(e,dir,u,side=0)=>along(e,dir>0?u:e.length-u,dir*side)
 export const solidStart=(e,n)=>Math.max(n?hold(n,e)+3:46,Math.min(96,e.length-66))
-export const inSolid=(e,n,gap)=>n.edges.length>=3&&gap>=hold(n,e)-8&&gap<=solidStart(e,n)
+export const inSolid=(e,n,gap)=>n.edges.length>=3&&gap>=stopLine(n,e)&&gap<=solidStart(e,n)
 // Acute slip roads need an earlier holding line. At a very narrow fork
 // the two branches are separated past the shared conflict area.
 for(const n of nodes){
@@ -33,6 +34,8 @@ for(const n of nodes){
   }
 }
 export const hold=(n,e)=>n===e.a?e.holdA:e.holdB
+// The queue target leaves room for the front bumper before the paint.
+export const stopLine=(n,e)=>hold(n,e)-8
 export function signedTurn(e,n,out){
   const a=-outgoing(e,n),b=outgoing(out,n)
   if(e===out)return -Math.PI
@@ -56,37 +59,77 @@ export function curbPoint(s,goal,line){
   const dir=e===nearest(s.player)?signOf(s.player,e):outgoing(e,line.at(-2))
   return pointAt(e,dir,forwardU(goal,e,dir),lanes[1])
 }
+// A quintic lane change has zero steering angle and curvature at both ends.
+// Keep old in-progress saves on their original cubic path.
+export function shiftPose(shift,lane,t=shift.progress){
+  const from=lanes[shift.from],width=lanes[lane]-from
+  if(!shift.length)return {side:from+width*t*t*(3-2*t),angle:0,curvature:0}
+  const slope=width*30*t*t*(1-t)*(1-t)/shift.length
+  const second=width*60*t*(1-t)*(1-2*t)/shift.length**2
+  return {side:from+width*t**3*(10-15*t+6*t*t),angle:Math.atan(slope),curvature:second/(1+slope*slope)**1.5}
+}
 export function driverSide(s){
-  const side=lanes[laneOf(s)],l=s.lateral
+  const side=lanes[laneOf(s)]
   if(s.wrong)return -side
   if(s.vehicle!==2)return s.pass?bikeSide(s.pass.progress):side
-  if(!l)return side
-  const t=l.progress
-  return lanes[l.from]+(side-lanes[l.from])*t*t*(3-2*t)
+  return s.lateral?shiftPose(s.lateral,s.lane).side:side
 }
-// Keep the simulation serializable. For a turn only the two links, node and
-// entry/exit offsets are needed to reconstruct a tangent-continuous curve.
+// Sharp right turns need longer tangents to keep the outside track from
+// folding back. On short links the two junctions must not overlap.
+function available(e,n){
+  const h=hold(n,e)
+  return Math.min(h-.5,(e.length-1)*h/(e.holdA+e.holdB))
+}
+function turnSpan(e,n,out,angle){
+  if(angle<=0)return curve
+  const tangent=(lanes[1]+minRadius)*Math.tan(angle/2)
+  return clamp(tangent,curve,Math.min(available(e,n),available(out,n)))
+}
+// Commit before the earliest tangent on this approach. Changing the exit
+// later could place the car halfway along a tighter arc in a single frame.
+for(const n of nodes)for(const e of n.edges){
+  const span=Math.max(...n.edges.map(out=>turnSpan(e,n,out,signedTurn(e,n,out))))
+  if(n===e.a)e.commitA=span
+  else e.commitB=span
+}
+export const commitAt=(e,n)=>n===e.a?e.commitA:e.commitB
 export function makeTurn(e,n,out,side,exit=side){
-  return {node:n.id,from:e.id,to:out.id,side,exit}
+  const angle=signedTurn(e,n,out),span=turnSpan(e,n,out,angle)
+  const turn={node:n.id,from:e.id,to:out.id,side,exit,span,angle}
+  // Intersect the two offset tangents. A positive turn goes to the right.
+  if(side===exit&&Math.abs(angle)>.001){
+    turn.radius=span/Math.tan(angle/2)-side
+  }
+  return turn
 }
 function crossing(turn,distance){
   const n=nodes[turn.node],a=roads[turn.from],b=roads[turn.to]
   const ai=-outgoing(a,n),bi=outgoing(b,n)
   const ax=a.dx*ai,ay=a.dy*ai,bx=b.dx*bi,by=b.dy*bi
-  const startX=n.x-ax*curve-ay*turn.side,startY=n.y-ay*curve+ax*turn.side
-  const endX=n.x+bx*curve-by*turn.exit,endY=n.y+by*curve+bx*turn.exit
+  const span=turn.span??curve
+  const startX=n.x-ax*span-ay*turn.side,startY=n.y-ay*span+ax*turn.side
+  const t=clamp(.5+distance/(2*span),0,1),k=1-t
+  const r=turn.radius
+  if(r&&r*turn.angle>0){
+    const a=turn.angle*t,s=Math.sin(a)*r,c=(1-Math.cos(a))*r
+    return {x:startX+ax*s-ay*c,y:startY+ay*s+ax*c,angle:Math.atan2(ay,ax)+a,curvature:1/r}
+  }
+  // Lane transfers and saved curves from earlier versions use a cubic.
+  const endX=n.x+bx*span-by*turn.exit,endY=n.y+by*span+bx*turn.exit
   const x=endX-startX,y=endY-startY
   const h=turn.from===turn.to?Math.max(9,Math.abs(turn.side)*1.4):clamp(Math.hypot(x,y)*.37,6,35)
-  const t=clamp(.5+distance/(2*curve),0,1),k=1-t
   const m=t*t*(3-2*t),first=3*k*k*t*h,last=-3*k*t*t*h
   const dx=2*k*t*x+ax*h*k*(k-2*t)+bx*h*t*(t-2*k)
   const dy=2*k*t*y+ay*h*k*(k-2*t)+by*h*t*(t-2*k)
-  return {x:startX+x*m+ax*first+bx*last,y:startY+y*m+ay*first+by*last,angle:Math.atan2(dy,dx)}
+  const ddx=2*(k-t)*x+h*(ax*(6*t-4)+bx*(6*t-2))
+  const ddy=2*(k-t)*y+h*(ay*(6*t-4)+by*(6*t-2))
+  const curvature=(dx*ddy-dy*ddx)/(3*Math.max(.001,dx*dx+dy*dy)**1.5)
+  return {x:startX+x*m+ax*first+bx*last,y:startY+y*m+ay*first+by*last,angle:Math.atan2(dy,dx),curvature}
 }
 export function poseAt(e,dir,u,side,turn){
   if(turn){
-    if(turn.from===e.id&&u>=e.length-curve)return crossing(turn,u-e.length)
-    if(turn.to===e.id&&u<=curve)return crossing(turn,u)
+    if(turn.from===e.id&&incoming(e,dir).id===turn.node&&u>=e.length-(turn.span??curve))return crossing(turn,u-e.length)
+    if(turn.to===e.id&&u<=(turn.span??curve))return crossing(turn,u)
   }
   const p=pointAt(e,dir,u,side)
   p.angle=Math.atan2(dir*e.dy,dir*e.dx)
@@ -94,6 +137,12 @@ export function poseAt(e,dir,u,side,turn){
 }
 export function playerPose(s){
   const e=nearest(s.player),dir=signOf(s.player,e)
-  return poseAt(e,dir,forwardU(s.player,e,dir),driverSide(s),s.turn)
+  const p=poseAt(e,dir,forwardU(s.player,e,dir),driverSide(s),s.turn)
+  if(s.lateral){
+    const shift=shiftPose(s.lateral,s.lane)
+    p.angle+=shift.angle
+    p.curvature=shift.curvature
+  }
+  return p
 }
 export const npcPose=v=>poseAt(roads[v.edge],v.dir,v.u,lanes[v.lane],v.turn)

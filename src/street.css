@@ -135,6 +135,10 @@ kbd{display:inline-block;font:600 12px system-ui,sans-serif;padding:2px 5px;bord
 .order small.pricing{color:#9bd8d1;display:block;margin-bottom:2px}
 .fine+.fine{margin-top:10px}
 .fine small{display:block;margin-bottom:3px}
+.fine summary{color:var(--mint);cursor:pointer;font-size:14px}
+.captures{display:flex;gap:8px;text-align:center;font-size:14px;margin-top:6px}
+.captures div{flex:1}
+.captures svg{display:block;width:100%;max-height:122px;margin:0 auto 4px}
 .copline{margin:16px 0;font-size:18px}
 #tour{position:absolute;inset:0;pointer-events:none;text-align:center}
 #tour button{pointer-events:auto}
@@ -249,7 +253,6 @@ kbd{display:inline-block;font:600 12px system-ui,sans-serif;padding:2px 5px;bord
 .laneSwitch button{color:#eef6f6;min-height:44px;min-width:98px;padding:7px 10px;border-radius:9px;font:600 16px var(--font)}
 .laneSwitch span{display:inline-block;letter-spacing:-.13em;margin-right:8px;font:700 17px system-ui,sans-serif}
 .laneSwitch button[aria-pressed=true]{background:var(--mint);color:#103032}
-.laneSwitch.solid button[aria-pressed=true]{background:var(--gold)}
 .laneSwitch kbd{margin-left:4px}
 #signal{display:flex;flex-direction:column;align-items:center;gap:6px;max-width:95%;text-align:center}
 #signal div{max-width:100%;overflow:hidden;text-overflow:ellipsis}
@@ -274,12 +277,11 @@ kbd{display:inline-block;font:600 12px system-ui,sans-serif;padding:2px 5px;bord
  #play:has(.laneSwitch:not([hidden])) #toast{bottom:calc(var(--down) + 134px);left:10px;transform:none;max-width:calc(100% - 150px);font-size:13px;padding:6px 8px}
 }
 
-.laneSwitch[data-limit]:not([data-limit=""])::before{
- content:attr(data-limit);position:absolute;bottom:calc(100% + 5px);right:0;left:0;
- background:#154567f5;border:1px solid #a0d8ee98;border-radius:8px;text-align:center;
- padding:5px 2px 6px;font-size:13px;letter-spacing:.04em;color:#eefaff;white-space:nowrap
+/* Keep the windscreen clear of the signal readout on wider displays. */
+@media(min-width:800px) and (orientation:landscape){
+ #play.cockpit #signal{left:var(--gap);transform:none;top:calc(var(--up) + 122px);align-items:flex-start;max-width:38%}
+ #play.cockpit #signal .roadstate{white-space:normal;text-align:left}
 }
-.laneSwitch.solid::before{color:var(--gold);background:#1c2c35f5}
-@media(max-height:540px) and (orientation:landscape){
- .laneSwitch[data-limit]:not([data-limit=""])::before{display:none}
+@media(max-width:799px){
+ #play.cockpit #signal .roadstate{white-space:normal}
 }

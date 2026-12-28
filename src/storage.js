@@ -1,3 +1,4 @@
+import {validEntry} from './red-light.js'
 import {validFlow,validTurn} from './flow.js'
 import {validLicence} from './licence.js'
 import {rates,validFleet,newMarket,hasAssist} from './fleet.js'
@@ -114,8 +115,10 @@ export function read(){
     // Traffic can be regenerated independently without risking the household or an order.
     if(!validFlow(s.flow))s.flow=null
     if(!validTurn(s.turn))s.turn=null
+    if(s.redEntry&&!validEntry(s.redEntry))s.redEntry=null
     if(![0,1].includes(s.lane))s.lane=1
-    if(s.lateral&&(![0,1].includes(s.lateral.from)||!(s.lateral.progress>=0&&s.lateral.progress<=1)))s.lateral=null
+    if(s.lateral&&(s.vehicle!==2||s.lateral.length!=null&&!(Number.isFinite(s.lateral.length)&&s.lateral.length>0)||
+      ![0,1].includes(s.lateral.from)||!(s.lateral.progress>=0&&s.lateral.progress<=1)))s.lateral=null
     if(s.pass&&(s.vehicle===2||s.wrong||s.turn||!Number.isFinite(s.pass.at)||!Number.isInteger(s.pass.target)||
       !Number.isFinite(s.pass.progress)||s.pass.progress<0||s.pass.progress>1))s.pass=null
     if(!s.orders[2].fare&&!s.job&&!s.summary&&!s.stop){

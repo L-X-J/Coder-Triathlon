@@ -1,11 +1,13 @@
 import {dist,length,nearest,signaled,light,other,roads} from './world.js'
+import {minRadius} from './chassis.js'
 import {topSpeed,hasAssist} from './fleet.js'
-import {canTurnRight,rightOnRed,hasArrow} from './signals.js'
+import {rightOnRed} from './signals.js'
+import {observeRed} from './red-light.js'
 import {destination,change} from './economy.js'
 import {inspect,roadCheck} from './traffic.js'
-import {approach,hold,curve,curbRadius,divider,incoming,inSolid,lanes,link,makeTurn,outgoing,pointAt,signedTurn,solidStart,turnLane} from './lanes.js'
+import {approach,hold,curve,curbRadius,divider,incoming,inSolid,lanes,link,makeTurn,outgoing,pointAt,shiftPose,solidStart,turnLane,commitAt} from './lanes.js'
 import {ensureTraffic,tickTraffic} from './flow.js'
-import {driver,body,clearLane,contact,headway,planMotion,sweep,trafficBodies,retreat} from './physics.js'
+import {driver,body,clearLane,contact,cornerSpeed,headway,planMotion,sweep,trafficBodies,retreat} from './physics.js'
 import {planRoute} from './navigator.js'
 import {requestPass,passStep} from './passing.js'
 
@@ -29,7 +31,7 @@ export function waitForDropoff(s,d,dt){
 }
 export function newDrive(){
   return {auto:false,dwell:0,assisting:false,held:false,path:[],moved:false,stopped:false,near:false,keys:{},stick:{x:0,y:0},pointer:null,
-    kmh:0,velocity:0,turn:0,yaw:0,reason:'',waiting:0,recover:0,reroute:0}
+    kmh:0,travel:0,velocity:0,turn:0,yaw:0,reason:'',waiting:0,recover:0,reroute:0}
 }
 export function autopilot(d,s){
   if(!destination(s)||arrived(s)||!hasAssist(s))return
@@ -43,13 +45,24 @@ export function autopilot(d,s){
   }
   d.keys={};d.stick={x:0,y:0}
 }
-function steering(d){
+function steering(d,s){
   const k=d.keys
   const x=Number(!!(k.KeyD||k.ArrowRight))-Number(!!(k.KeyA||k.ArrowLeft))||d.stick.x
   const y=Number(!!(k.KeyS||k.ArrowDown))-Number(!!(k.KeyW||k.ArrowUp))||d.stick.y
+  // Steering a car is always relative to its heading, even in the map
+  // view or when the driver looks out of a side window.
+  const side=s.vehicle===2?Math.sign(x):0
+  const reverse=y>0&&!d.down
+  d.down=y>0
+  if(side!==d.side){d.side=side;d.shifted=false}
   d.forward=y<-Math.abs(x)*.6
   if(!x&&!y)return null
   d.auto=false
+  if(s.vehicle===2||s.camera==='first'){
+    const flip=reverse&&!s.turn&&!s.lateral
+    const a=s.player.angle+(flip?Math.PI:Math.sign(x)*Math.PI/2)
+    return {x:Math.cos(a),y:Math.sin(a),dir:approach(s).dir*(flip?-1:1),side:flip?0:side}
+  }
   const a=Math.atan2(y,x)+d.yaw
   return {x:Math.cos(a),y:Math.sin(a)}
 }
@@ -78,39 +91,42 @@ export function toggleWrong(s,d){
   s.wrongMetres=0
   return s.wrong?'正在逆行，小心迎面来车。':'已回到右侧车道。'
 }
-function beginShift(s,a,next,all){
+function beginShift(s,a,next,all,length){
   if(s.turn||s.lateral||s.wrong||a.lane===next||!clearLane(a,next,all))return false
-  s.lateral={from:a.lane,progress:0}
+  s.lateral={from:a.lane,progress:0,length}
   s.lane=next
   return true
 }
-export function selectLane(s,d,lane){
-  if(lane!==0&&lane!==1)return
-  if(s.vehicle!==2){
-    ensureTraffic(s)
-    return requestPass(s,trafficBodies(s,d.velocity),lane===1)
-  }
-  if(s.wrong)return '先回到右侧车道。'
-  if(s.lateral||s.turn)return '先通过路口或完成当前变道。'
-  if(s.lane===lane)return
-  const incoming=approach(s)
-  if(incoming.n.edges.length>=3&&incoming.distance<hold(incoming.n,incoming.e)-8)return '已经进入路口，先按当前车道通过。'
+export function selectPass(s,d,lane){
+  if(s.vehicle===2||lane!==0&&lane!==1)return
   ensureTraffic(s)
-  const all=trafficBodies(s,d.velocity)
-  if(!beginShift(s,all[0],lane,all))return '旁边有车，等一等再变道。'
-  d.auto=false
-  const {e,n,distance}=approach(s)
-  return inSolid(e,n,distance)?'前方实线，驶过实线会自动记分。':(lane?'向外道变道 · 直行或右转':'向内道变道 · 直行或左转')
+  return requestPass(s,trafficBodies(s,d.velocity),lane===1)
+}
+// Peak curvature of the quintic is bounded by 5.78 * lane width / length².
+// Choose a longer path at speed, never squeeze it into the junction.
+const minShift=Math.sqrt(5.78*(lanes[1]-lanes[0])*minRadius)
+const shiftDistance=v=>Math.max(minShift,v*3.3)
+function manualShift(s,d,a,stick,all,gap,span){
+  if(d.shifted||s.wrong||s.lateral)return false
+  const length=shiftDistance(a.v)
+  if(s.turn||gap<span+length||a.lane===(stick.side>0?1:0)){
+    d.shifted=true
+    return false
+  }
+  if(!beginShift(s,a,1-a.lane,all,length)){d.mergeBlocked=true;return false}
+  d.shifted=true
+  return true
 }
 function orient(d,s,stick,a,all){
-  if(s.turn)return a
+  if(s.turn||!d.auto&&s.lateral)return a
   const e=a.e,p=s.player
   if(d.auto)while(d.path.length>1&&dist(p,d.path[0])<.001)d.path.shift()
   if(d.auto&&s.job?.k===2&&d.path.length===1&&(s.lateral||dist(p,d.path[0])<.001)&&!s.wrong)return a
   const aim=d.auto?d.path[0]:stick
   if(!aim)return
   const dot=d.auto?(aim.x-p.x)*e.dx+(aim.y-p.y)*e.dy:stick.x*e.dx+stick.y*e.dy
-  const dir=!d.auto&&(Math.abs(dot)<.29||d.forward&&s.camera!=='sky')?a.dir:dot>=0?1:-1
+  const dir=!d.auto&&stick.dir?stick.dir:
+    !d.auto&&(Math.abs(dot)<.29||d.forward&&s.camera!=='sky')?a.dir:dot>=0?1:-1
   if(dir===a.dir&&!(d.auto&&s.wrong))return a
   const player={...p,angle:Math.atan2(dir*e.dy,dir*e.dx)}
   const next=driver({...s,player,wrong:d.auto?false:s.wrong},0)
@@ -187,28 +203,18 @@ function collision(s,d,a,b){
   change(s,{energy:hard?-3:-1})
   return {text:(hard?'撞上了，先缓一缓。体力 −3':'蹭到车了，保持车距。体力 −1'),collision:true}
 }
-function examine(s,d,e,n,gap,after,signal,step,out,crossing){
-  if(!step)return
-  if(s.redEntry&&(s.redEntry.edge!==e.id||s.redEntry.node!==n.id||!signal&&!s.redEntry.crossed))s.redEntry=null
-  if(!d.auto&&signal&&gap>=hold(n,e)-.001&&after<hold(n,e))s.redEntry={edge:e.id,node:n.id}
+function examine(s,d,a,next,n,gap,after,step,out,crossing,t,dt){
+  const e=a.e
+  const evidence=observeRed(s,a,next,n,out,t,dt)
   let event
-  if(s.redEntry&&after<hold(n,e)-10){
-    // The painted line may be well before the curve. Capture its signal
-    // now, then judge the actual exit, never a fleeting steer or the GPS.
-    const bike=s.vehicle!==2
-    s.redEntry.crossed=true
-    if(!canTurnRight(n,e)||!bike&&hasArrow(n,e)||after<=curve){
-      s.redEntry=null
-      if(!rightOnRed(n,e,out,bike)){
-        s.traffic++
-        event=inspect(s,'red',n)||{text:'刚才闯了红灯。别抢了，下一盏等绿灯。'}
-      }
-    }
+  if(evidence){
+    s.traffic++
+    event=inspect(s,'red',n,evidence)||{text:'刚才闯了红灯。别抢了，下一盏等绿灯。'}
   }
   if(!d.auto&&s.vehicle===2&&!event?.locked&&s.finedNode!==n.id){
     const solid=crossing&&(inSolid(e,n,gap)||inSolid(e,n,after))
     const required=turnLane(e,n,out)
-    const turn=after<=curve&&gap>curve&&required>=0&&s.lane!==required
+    const turn=!a.turn&&next.turn&&required>=0&&s.lane!==required
     if(solid||turn){
       s.finedNode=n.id
       event=inspect(s,solid?'solid':'turn',n)
@@ -267,19 +273,20 @@ function advance(d,s,t,dt,stick,limitKph){
   const {e,dir}=a,n=incoming(e,dir),gap=e.length-a.u
   const signal=signaled(n)&&light(n,t).h!==e.h
   let out=findExit(s,d,a,stick)
-  if(d.auto&&s.redEntry&&signal&&!s.redEntry.crossed&&!rightOnRed(n,e,out,a.lane===2))return wait(d,'red')
+  if(d.auto&&s.redEntry?.node===n.id&&signal&&t<s.redEntry.until&&s.redEntry.frames.length<3&&!rightOnRed(n,e,out,a.lane===2))return wait(d,'red')
+  if(!d.auto&&stick.side&&manualShift(s,d,a,stick,all,gap,commitAt(e,n)))all[0]=a=driver(s,d.velocity)
   const parking=d.auto&&s.job?.k===2&&!out&&d.path.length===1
   if(parking&&!s.turn&&!s.lateral&&a.lane!==1){
-    if(!beginShift(s,a,1,all))return wait(d,'merge')
+    if(!beginShift(s,a,1,all,shiftDistance(a.v)))return wait(d,'merge')
     all[0]=a=driver(s,d.velocity)
   }
   if(d.auto&&s.vehicle===2&&!s.turn&&!s.lateral&&out){
     const required=turnLane(e,n,out)
     if(required>=0&&required!==a.lane){
-      if(gap<=solidStart(e,n)+12&&n.edges.length>=3){
+      if(gap<=Math.max(solidStart(e,n)+shiftDistance(a.v)/2,commitAt(e,n)+shiftDistance(a.v))&&n.edges.length>=3){
         reroute(d,s)
         out=findExit(s,d,a,stick)
-      }else if(beginShift(s,a,required,all)){
+      }else if(beginShift(s,a,required,all,shiftDistance(a.v))){
         all[0]=a=driver(s,d.velocity)
       }else if(gap<solidStart(e,n)+47){
         d.waiting+=dt
@@ -292,22 +299,25 @@ function advance(d,s,t,dt,stick,limitKph){
   // Manual input can disregard a light, but never reserve the same
   // crossing as a car already turning across the rider's path.
   const limit=headway(a,all,out,t,!d.auto)
-  const corner=out&&gap<54&&Math.abs(signedTurn(e,n,out))>.75
-  const max=Math.min(limitKph/3.6,corner&&d.auto?7.5:Infinity)
+  const planned=s.turn||(out?makeTurn(e,n,out,a.side,d.auto||s.pass?lanes[a.exitLane]:a.side):null)
+  const shift=s.lateral
+  const laneLimit=shift?.length?shift.length/3.3:Infinity
+  const max=Math.min(limitKph/3.6,laneLimit,cornerSpeed(a,planned,s.weather==='雨'))
   // Keep the first press discernible even at 60x. Full throttle builds
   // over a short real-time ramp. Traffic dynamics keep using game seconds.
   a.throttle=1/Math.max(1,s.config.rate/(d.auto?31:9))
-  const motion=planMotion(a,limit,dt,max,s.weather==='雨')
+  const motion=planMotion(a,limit,dt,max,s.weather==='雨',planned)
   const toGoal=d.auto&&!out&&d.path.length&&!(parking&&s.lateral)?dist(s.player,d.path[0]):Infinity
   const amount=Math.min(motion.step,toGoal)
-  const shift=s.lateral
-  const target=lanes[a.lane]
-  const progress=m=>shift?Math.min(1,shift.progress+m/14):1
+  const progress=m=>shift?Math.min(1,shift.progress+m/(shift.length??14)):1
   const project=m=>{
-    const q=progress(m)
-    const side=shift?lanes[shift.from]+(target-lanes[shift.from])*q*q*(3-2*q):a.side
-    const turn=s.turn||(out&&gap-m<=curve?makeTurn(e,n,out,side,d.auto||s.pass?lanes[a.exitLane]:side):null)
-    return body(e,dir,a.u+m,a.lane,side,turn,motion.v,0,s.vehicle===1)
+    const offset=shift?shiftPose(shift,a.lane,progress(m)):null
+    const side=offset?.side??a.side
+    let turn=s.turn
+    if(!turn&&planned&&gap-m<=commitAt(e,n)){
+      turn=shift?makeTurn(e,n,out,side,lanes[a.exitLane]):planned
+    }
+    return body(e,dir,a.u+m,a.lane,side,turn,motion.v,0,s.vehicle===1,offset?.angle)
   }
   const {step,hit,next}=sweep(a,all,amount,project)
   d.velocity=motion.v
@@ -335,7 +345,8 @@ function advance(d,s,t,dt,stick,limitKph){
     }
   }else d.waiting=0
   if(!step)return {step:0}
-  const crossing=!!shift&&(shift.progress===0||shift.progress<.5&&progress(step)>=.5)
+  d.travel+=dist(a,next)
+  const crossing=!!shift&&shift.progress<.5&&progress(step)>=.5
   if(shift){
     shift.progress=progress(step)
     if(shift.progress>=1||next.turn)s.lateral=null
@@ -346,16 +357,18 @@ function advance(d,s,t,dt,stick,limitKph){
   const after=gap-step
   Object.assign(p,pointAt(e,dir,a.u+step))
   if(s.job)s.job.distance+=step
-  const event=examine(s,d,e,n,gap,after,signal,step,out,crossing)
+  const event=examine(s,d,a,next,n,gap,after,step,out,crossing,t,dt)
   if(event?.locked)return {event,step}
   if(after<.0001&&out){
     const forward=outgoing(out,n)
     if(s.vehicle===2&&s.turn?.exit>0)s.lane=s.turn.exit<divider?0:1
     Object.assign(p,pointAt(out,forward,0),{angle:Math.atan2(forward*out.dy,forward*out.dx)})
     if(d.auto&&d.path[0]===n)d.path.shift()
-    s.redEntry=null
     s.finedNode=null
-  }else if(a.u+step>curve&&after>curve)s.turn=null
+  }else if(s.turn&&s.turn.node!==n.id&&a.u+step>(s.turn.span??curve)){
+    if(s.redEntry?.node===s.turn.node)s.redEntry=null
+    s.turn=null
+  }
   if(d.auto&&arrived(s)){d.auto=false;d.velocity=0;d.reason=''}
   return {event,step}
 }
@@ -363,7 +376,8 @@ function advance(d,s,t,dt,stick,limitKph){
 export function drive(d,s,t,dt){
   if(s.stop)return
   ensureTraffic(s)
-  let stick=steering(d)
+  let stick=steering(d,s)
+  d.mergeBlocked=false
   if(d.auto&&!hasAssist(s))d.auto=false
   d.assisting=d.auto
   if(!stick||!arrived(s))d.held=false
@@ -371,7 +385,7 @@ export function drive(d,s,t,dt){
   const approaching=stick&&!arrived(s)
   if(s.job&&(stick||!d.auto&&!arrived(s)))s.job.cruise=false
   const kph=topSpeed(s,s.vehicle,d.auto)*(s.weather==='雨'?.82:1)*(s.vehicle!==2&&s.energy<15?.8:1)
-  const seconds=dt*s.config.rate
+  const seconds=dt*s.config.rate,startTravel=d.travel
   let elapsed=0,moved=0,event
   d.reason=''
   d.bump=null
@@ -390,10 +404,11 @@ export function drive(d,s,t,dt){
     event=result.event||d.bump
     if(event)break
   }
+  if(!d.reason&&d.mergeBlocked&&!s.lateral)d.reason='merge'
   d.metres=moved
   d.seconds=elapsed
   d.moved=moved>.001
-  d.kmh=elapsed&&d.velocity>0?Math.min(kph,moved*3.6/elapsed):0
+  d.kmh=elapsed&&d.velocity>0?Math.min(kph,(d.travel-startTravel)*3.6/elapsed):0
   return event
 }
 

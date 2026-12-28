@@ -3,7 +3,7 @@ import {roadMap} from '../map.js'
 import frontages from './fronts.json' with {type:'json'}
 import {places,blocks,dist,roads,signaled,light,signalClock,along} from '../world.js'
 import {destination} from '../economy.js'
-import {curbPoint,curbRadius,lanes,bikeCentre,divider,shoulder,roadHalf,hold,incoming,pointAt,solidStart,npcPose,playerPose} from '../lanes.js'
+import {curbPoint,curbRadius,lanes,bikeCentre,divider,shoulder,roadHalf,stopLine,incoming,pointAt,solidStart,npcPose,playerPose} from '../lanes.js'
 import {laneGuide,travelLine} from '../navigator.js'
 
 function streets(c,s,k){
@@ -18,7 +18,7 @@ function streets(c,s,k){
   for(const e of near)line(e,1,0,roadHalf*2,'#465367')
   c.lineCap='butt'
   for(const e of near)for(const dir of [-1,1]){
-    const n=incoming(e,dir),stop=e.length-hold(n,e)+8
+    const n=incoming(e,dir),stop=e.length-stopLine(n,e)
     const until=n.edges.length>2?e.length-solidStart(e,n):e.length-24
     line(e,dir,bikeCentre,7,'#346866',24,e.length-24)
     line(e,dir,shoulder,.52,'#f4ecd8',24,e.length-24)
@@ -28,7 +28,7 @@ function streets(c,s,k){
     c.setLineDash([])
     if(n.edges.length<3)continue
     line(e,dir,divider,.62,'#f4ecd8',until,stop)
-    line(e,dir,13,25,'#f4ecd8',stop,stop+1.3)
+    line(e,dir,13,25,'#f4ecd8',stop-.56,stop+.56)
     for(let y=-23;y<24;y+=3.5)line(e,dir,y,1.6,'#bdbfc0',stop+4,stop+10)
     if(signaled(n)){
       const lamp=pointAt(e,dir,stop+7,27)

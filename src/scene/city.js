@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {lanes,bikeCentre,divider,shoulder,roadHalf,pointAt,hold,incoming,solidStart} from '../lanes.js'
+import {lanes,bikeCentre,divider,shoulder,roadHalf,pointAt,stopLine,incoming,solidStart} from '../lanes.js'
 import {surface,treeCrown} from './surfaces.js'
 import {person} from './actors.js'
 import {finishStop,shopStyle,nameplate} from './stops.js'
@@ -256,7 +256,7 @@ function streets(scene,wet){
         const p=pointAt(e,dir,e.length-gap,side)
         put(p.x,z,p.y,len,.064,w,c,a-turn)
       }
-      const stop=hold(n,e)-8,solid=junction?solidStart(e,n):27
+      const stop=stopLine(n,e),solid=junction?solidStart(e,n):27
       for(let d=solid+6;d<e.length-29;d+=18)stripe(d,divider,Math.min(9,(e.length-27-d)*2),.58)
       if(!junction)continue
       stripe((stop+solid)/2,divider,solid-stop,.62)

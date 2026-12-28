@@ -1,15 +1,15 @@
 import {mustWait} from './signals.js'
 import {nearest,roads} from './world.js'
-import {hold,curve,driverSide,forwardU,incoming,laneOf,lanes,outgoing,poseAt,pointAt,signOf,makeTurn} from './lanes.js'
+import {hold,curve,driverSide,forwardU,incoming,laneOf,lanes,outgoing,poseAt,pointAt,signOf,makeTurn,shiftPose} from './lanes.js'
 
-export function body(e,dir,u,lane,side,turn,v,id,wide=false){
+export function body(e,dir,u,lane,side,turn,v,id,wide=false,steer=0){
   const p=poseAt(e,dir,u,side,turn)
-  return {e,dir,u,lane,side,turn,v,id,x:p.x,y:p.y,dx:Math.cos(p.angle),dy:Math.sin(p.angle),
+  return {e,dir,u,lane,side,turn,v,id,x:p.x,y:p.y,dx:Math.cos(p.angle+steer),dy:Math.sin(p.angle+steer),
     half:lane===2?(wide?4.2:3.85):7.55,width:lane===2?(wide?1.86:1.47):3.55}
 }
 export function driver(s,v=0){
   const p=s.player,e=nearest(p),dir=signOf(p,e)
-  const a=body(e,dir,forwardU(p,e,dir),laneOf(s),driverSide(s),s.turn,v,0,s.vehicle===1)
+  const a=body(e,dir,forwardU(p,e,dir),laneOf(s),driverSide(s),s.turn,v,0,s.vehicle===1,s.lateral?shiftPose(s.lateral,s.lane).angle:0)
   if(s.lateral)a.leaving=s.lateral.from
   return a
 }
@@ -65,8 +65,8 @@ export function sweep(a,all,step,project){
 export function retreat(a,all,dt){
   const e=a.e,line=e.length-hold(incoming(e,a.dir),e)
   const step=Math.min(a.u-line,dt*2.8)
-  if(step<.0001||a.u<=curve)return
-  const u=a.u-step,turn=e.length-u<=curve?a.turn:null
+  if(step<.0001||a.u<=curve||a.turn&&a.turn.node!==incoming(e,a.dir).id)return
+  const u=a.u-step,turn=e.length-u<=(a.turn?.span??curve)?a.turn:null
   const next=body(e,a.dir,u,a.lane,a.side,turn,0,a.id,a.width>1.6)
   if(!contact(next,all,a))return next
 }
@@ -159,14 +159,35 @@ export function headway(a,all,out,t,manual=false){
   }
   return {room:Math.max(0,room),reason,lead}
 }
-export function planMotion(a,limit,dt,max,rain){
+// Limit lateral acceleration on the actual lane arc. Begin braking on the
+// approach, and keep the limit through the second half on the outgoing link.
+export function cornerSpeed(a,turn,rain){
+  if(turn?.angle==null||Math.abs(turn.angle)<.1)return Infinity
+  const radius=Math.abs(turn.radius??(2*turn.span/turn.angle))
+  const grip=rain?1.9:2.8
+  const approach=turn.node===incoming(a.e,a.dir).id?Math.max(0,a.e.length-a.u-turn.span):0
+  return Math.sqrt(Math.max(1,radius)*grip+2*grip*approach)
+}
+// Route progress is still in graph metres for pricing and saved positions.
+// Consume speed along the actual arc, including steps that straddle a tangent.
+function routeStep(a,turn,distance){
+  if(!turn?.radius||turn.radius*turn.angle<=0)return distance
+  const ratio=turn.radius*turn.angle/(2*turn.span)
+  const entering=turn.node===incoming(a.e,a.dir).id
+  const straight=entering?Math.max(0,a.e.length-a.u-turn.span):0
+  if(distance<=straight)return distance
+  const remaining=entering?turn.span:Math.max(0,turn.span-a.u)
+  const arc=Math.min(remaining*ratio,distance-straight)
+  return distance-arc+arc/ratio
+}
+export function planMotion(a,limit,dt,max,rain,turn){
   const bike=a.lane===2,brake=(bike?3.9:5.5)*(rain?.74:1)
   const acc=(bike?1.7:2.15)*(rain?.8:1)*(a.throttle??1)
   const {room,lead}=limit
   const following=lead?Math.min(lead.v+Math.max(0,(room-5)*.52),room*1.28):Infinity
   const safe=Math.min(max,Math.sqrt(2*brake*room),following)
   const v=Math.max(0,a.v+Math.max(-brake*dt,Math.min(acc*dt,safe-a.v)))
-  const step=Math.min((a.v+v)*.5*dt,room,a.e.length-a.u)
+  const step=Math.min(routeStep(a,turn,(a.v+v)*.5*dt),room,a.e.length-a.u)
   return {step,v:room<=step+.001?0:v,braking:v<a.v-.03||v<.5}
 }
 

@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {carAxles,carTyre,halfTrack,wheelbase} from '../chassis.js'
+import {rollWheels} from './wheels.js'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import {ball,bar,bake,box,drum,mesh,TAU} from './shapes.js'
 
@@ -64,7 +66,7 @@ export function enamel(night,gloss=.22){
 }
 function tyreUnit(detail){
   const g=new T.Group()
-  for(const [col,r,width] of [[tyre,1.46,.92],[0x252a31,1.32,.99],[alloy,1.04,1.01],[0x27313e,.93,1.04],[alloy,.28,1.12]]){
+  for(const [col,r,width] of [[tyre,carTyre,.92],[0x252a31,1.32,.99],[alloy,1.04,1.01],[0x27313e,.93,1.04],[alloy,.28,1.12]]){
     drum(g,col,0,0,0,r,r,width,detail?28:12).rotation.x=Math.PI/2
   }
   if(detail)for(const z of [-.55,.55]){
@@ -139,7 +141,7 @@ function panels(g,c,tall,detail=true){
       bar(g,ink,[x,1.33,at(3.32)],[x-.1,2.18,at(3.408)],.024)
       bar(g,ink,[x-.1,2.18,at(3.408)],[x+.03,belt,at(3.328)],.024)
     }
-    for(const x of [-4.65,4.63]){
+    for(const x of carAxles){
       const arch=new T.TorusGeometry(1.516,.14,6,20,Math.PI)
       mesh(g,arch,0x1a252c,x,1.5,at(3.364))
     }
@@ -163,7 +165,7 @@ export function sedan(c,index=0){
     box(g,0x182339,0,1.25,side*3.29,8.23,.24,.14)
     for(const x of [-2.64,.53])box(g,ink,x,tall?3:2.71,side*3.397,.68,.11,.08)
   }
-  for(const side of [-1,1])for(const x of [-4.65,4.63]){
+  for(const side of [-1,1])for(const x of carAxles){
     const m=wheel.clone()
     m.position.set(x,1.52,3.02*side)
     g.add(m)
@@ -187,9 +189,9 @@ export function householdCars(night){
     plate.position.set(-7.557,2.145,0)
     car.add(plate)
     const running=[]
-    for(const sign of [-1,1])for(const x of [-4.65,4.63]){
+    for(const sign of [-1,1])for(const x of carAxles){
       const w=wheels.clone()
-      w.position.set(x,1.5,3.055*sign)
+      w.position.set(x,1.5,halfTrack*sign)
       car.add(w);running.push(w)
     }
     const brakes=new T.Group(),belt=tall?3.55:3.21
@@ -202,10 +204,10 @@ export function householdCars(night){
     const brake=bake(brakes)
     brake.material=handbrake
     car.add(brake)
-    let lastMotion=0,rolling=0
-    car.userData.animate=(v,braking,travel,angle)=>{
-      rolling=(rolling-travel/1.46)%TAU
-      for(const wheel of running)wheel.rotation.z=rolling
+    let lastMotion=0
+    car.userData.animate=(v,braking,travel,curvature)=>{
+      rollWheels(running,car.scale,carTyre,wheelbase,travel,curvature)
+      const angle=T.MathUtils.clamp(v*v*curvature/2.8,-1,1)
       brake.visible=braking||v<.15
       const acceleration=T.MathUtils.clamp((v-lastMotion)*.008,-.023,.012)
       lastMotion=v

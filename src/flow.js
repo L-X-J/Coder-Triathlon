@@ -2,7 +2,7 @@ import {mustWait} from './signals.js'
 import {dist,nearest,offset,along,roads} from './world.js'
 import {rush} from './economy.js'
 import {hold,incoming,outgoing,lanes,makeTurn,turnLane,signedTurn,curve,signOf,forwardU,npcPose} from './lanes.js'
-import {driver,motor,contact,sweep,headway,planMotion,body,retreat} from './physics.js'
+import {driver,motor,contact,sweep,headway,cornerSpeed,planMotion,body,retreat} from './physics.js'
 
 // The stream is part of the local save. A pause, reload or a menu does not
 // roll new positions, change lights or clear a queue in front of the player.
@@ -86,7 +86,9 @@ export function validTurn(t){
   if(!t)return true
   const a=roads[t.from],b=roads[t.to]
   const n=a&&(a.a.id===t.node?a.a:a.b.id===t.node?a.b:null)
-  return !!n&&n.edges.includes(b)&&Number.isFinite(t.side)&&Number.isFinite(t.exit)
+  return !!n&&n.edges.includes(b)&&Number.isFinite(t.side)&&Number.isFinite(t.exit)&&
+    (t.span==null||Number.isFinite(t.span)&&t.span>0&&t.span<=99&&Number.isFinite(t.angle)&&
+      (t.radius==null||Number.isFinite(t.radius)))
 }
 function advance(s,v,all,i,t,dt){
   const a=all[i],e=a.e,dir=v.dir,n=incoming(e,dir)
@@ -120,10 +122,10 @@ function advance(s,v,all,i,t,dt){
   if(v.wait>2&&gap<hold(n,e)&&limit.lead?.turn?.node===n.id&&limit.lead.e!==e&&limit.room<.05){
     v.backing=true
   }
-  const sharp=gap<55&&Math.abs(signedTurn(e,n,out))>.71
-  const max=Math.min(v.max*(s.weather==='雨'?.8:1),sharp?7.2:Infinity)
-  const motion=planMotion(a,limit,dt,max,s.weather==='雨')
-  const turn=v.turn||(gap-motion.step<=curve?makeTurn(e,n,out,a.side):null)
+  const planned=v.turn||makeTurn(e,n,out,a.side)
+  const max=Math.min(v.max*(s.weather==='雨'?.8:1),cornerSpeed(a,planned,s.weather==='雨'))
+  const motion=planMotion(a,limit,dt,max,s.weather==='雨',planned)
+  const turn=v.turn||(gap-motion.step<=planned.span?planned:null)
   let step=motion.step,hit=false
   if(step>0){
     const result=sweep(a,all,step,d=>body(e,dir,v.u+d,v.lane,a.side,turn,motion.v,v.id))
@@ -131,7 +133,7 @@ function advance(s,v,all,i,t,dt){
     hit=!!result.hit
     // If a vehicle leaving the junction is wedged against this one,
     // make room on the approach. Never push it through a solid object.
-    if(hit&&v.wait>2&&gap<hold(n,e)&&result.hit.u<curve&&result.hit.turn?.node===n.id)v.backing=true
+    if(hit&&v.wait>2&&gap<hold(n,e)&&result.hit.u<(result.hit.turn?.span??curve)&&result.hit.turn?.node===n.id)v.backing=true
     v.u+=step
     all[i]=result.next
   }
@@ -144,7 +146,7 @@ function advance(s,v,all,i,t,dt){
     v.turn=turn
     all[i]=motor(v)
   }else{
-    v.turn=v.u>curve&&v.u<e.length-curve?null:turn
+    v.turn=turn&&turn.node!==n.id&&v.u>(turn.span??curve)?null:turn
     all[i].v=v.v
     all[i].next=v.next
   }

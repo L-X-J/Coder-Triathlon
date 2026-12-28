@@ -1,12 +1,14 @@
 import * as T from 'three'
 import {bevel,enamel} from './motors.js'
 import {ball,bar,box,drum,bake,mesh} from './shapes.js'
+import {bikeWheels,bikeRim,bikeTube} from '../chassis.js'
 import {trike,trikeDetails,trikeWheels} from './trike.js'
+import {rollWheels} from './wheels.js'
 import {courier} from './courier.js'
 
 const dark=0x142439,gunmetal=0x425163,alloy=0xb8cbd0,cream=0xfff7df
 function wheel(g,x,z){
-  const tyre=mesh(g,new T.TorusGeometry(1.083,.26,9,30),0x171c24,x,1.38,z)
+  const tyre=mesh(g,new T.TorusGeometry(bikeRim,bikeTube,9,30),0x171c24,x,1.38,z)
   tyre.scale.z=1.52
   for(const [r,w,c] of [[.958,.675,alloy],[.83,.69,gunmetal],[.386,.817,0x9ba8b3],[.207,.83,dark]]){
     drum(g,c,x,1.38,z,r,r,w,20).rotation.x=Math.PI/2
@@ -106,7 +108,9 @@ export function scooter(parcel=false,helmet=true,night=null){
   const rider=night?new T.Group():g
   courier(rider,c,parcel,helmet)
   const wheels=[]
-  for(const [x,z] of parcel?trikeWheels:[[3.43,0],[-3.1,0]]){
+  const positions=parcel?trikeWheels:bikeWheels
+  const wheelbase=positions[0][0]-positions[1][0]
+  for(const [x,z] of positions){
     if(!night){wheel(g,x,z);continue}
     const tyre=new T.Group()
     wheel(tyre,0,0)
@@ -120,7 +124,8 @@ export function scooter(parcel=false,helmet=true,night=null){
   if(night){
     model.material=enamel(night,.068)
     const brake=new T.Group()
-    model.add(bake(rider),...wheels,brake)
+    model.userData.rider=bake(rider)
+    model.add(model.userData.rider,...wheels,brake)
     if(parcel)trikeDetails(model,brake)
     else{
       model.add(label())
@@ -128,9 +133,10 @@ export function scooter(parcel=false,helmet=true,night=null){
     }
     const light=new T.MeshBasicMaterial({color:0xff432b})
     for(const lamp of brake.children)lamp.material=light
-    model.userData.animate=(v,braking,travel,angle)=>{
+    model.userData.animate=(v,braking,travel,curvature)=>{
       brake.visible=braking||v<.15
-      for(const axle of wheels)axle.rotation.z-=travel/(1.343*size)
+      rollWheels(wheels,model.scale,bikeRim+bikeTube,wheelbase,travel,curvature)
+      const angle=T.MathUtils.clamp(v*v*curvature/2.8,-1,1)
       model.rotation.x=T.MathUtils.lerp(model.rotation.x,angle*(parcel?.027:.107),.2)
     }
   }

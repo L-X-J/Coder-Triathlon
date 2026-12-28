@@ -14,6 +14,7 @@ import {landmarks} from './scene/landmarks.js'
 import {person,walk} from './scene/actors.js'
 import {scooter} from './scene/scooter.js'
 import {prepareRider} from './scene/courier.js'
+import {cab} from './scene/cab.js'
 import {householdCars} from './scene/motors.js'
 import {carBody} from './fleet.js'
 import {box,drum,ring,textSign,mesh,unitBox} from './scene/shapes.js'
@@ -168,7 +169,8 @@ export async function makeView(canvas,report){
   const npc=traffic(scene,night),board=laneBoard(scene),street=makeRoadside(scene),nav=navigation(scene)
   const rides=householdCars(night)
   const models=[scooter(false,true,night),scooter(true,true,night),rides.electric,scooter(false,false,night),scooter(true,false,night),rides.used,rides.compact,rides.crossover]
-  const character=new T.Group()
+  const character=new T.Group(),interior=cab()
+  character.add(interior)
   models.forEach(m=>{
     character.add(m)
     m.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true})
@@ -182,13 +184,20 @@ export async function makeView(canvas,report){
   const patrol=person(true),patrolShadow=shade.clone()
   patrol.scale.setScalar(1.22)
   scene.add(patrol,patrolShadow)
-  let lastStop,stopTime=0,lastAngle=null,prevSpeed=0,lastMetres=null
+  let lastStop,stopTime=0,prevSpeed=0,lastMetres=0,firstPerson=false
   let last=0,yaw=null,tilt=0,focus=null,orbit=0,centre=null,near=[],scale=1,camOffset=0,zoom=1,drag
   let opening=false,recent=0,budget=cpu?515000:2000000,frames=0
   const orbitAt=p=>{focus=p;orbit=0;camOffset=0;zoom=1;yaw=null;opening=false}
+  function projection(){
+    const portrait=innerWidth<innerHeight
+    camera.aspect=innerWidth/innerHeight
+    camera.fov=firstPerson?(portrait?84:73):portrait?68:57
+    camera.near=firstPerson?.16:.65
+    camera.updateProjectionMatrix()
+  }
   function resize(){
     const w=innerWidth,h=innerHeight
-    camera.aspect=w/h;camera.fov=w<h?68:57;camera.updateProjectionMatrix()
+    projection()
     scale=Math.min(devicePixelRatio,Math.sqrt(budget/(w*h)),1.75)
     renderer.setPixelRatio(scale);renderer.setSize(w,h)
   }
@@ -204,7 +213,8 @@ export async function makeView(canvas,report){
     if(focus)orbit+=dx*.008
     else{
       camOffset+=dx*.008
-      tilt=clamp(tilt+(e.clientY-drag.y)*.004,-.14,.64)
+      if(firstPerson)camOffset=clamp(camOffset,-1.42,1.42)
+      tilt=clamp(tilt+(e.clientY-drag.y)*.004,firstPerson?-.43:-.14,firstPerson?.42:.64)
     }
     drag.x=e.clientX;drag.y=e.clientY
   }
@@ -237,9 +247,14 @@ export async function makeView(canvas,report){
     headlight.intensity=night.value*355
     const pose=playerPose(s),a=pose.angle
     const follow=s.camera!=='sky'
+    const first=s.camera==='first'&&!focus&&!s.stop
+    if(first!==firstPerson){
+      firstPerson=first
+      projection()
+    }
     if(yaw===null){
       yaw=a;character.rotation.y=-a
-      if(!focus&&follow&&dist(p,home)<85&&s.day===1&&s.total===0&&Math.cos(a)>.9){
+      if(!focus&&follow&&!first&&dist(p,home)<85&&s.day===1&&s.total===0&&Math.cos(a)>.9){
         // Frame Leifeng Pagoda on the first ride, including on narrow phones.
         opening=true
         const short=camera.aspect<.92&&innerHeight<710
@@ -247,25 +262,28 @@ export async function makeView(canvas,report){
         tilt=short?-.36:camera.aspect<.92?-.25:-.134
       }
     }
-    if(!moving||d?.auto||d?.forward)yaw+=deltaAngle(yaw,a)*Math.min(1,dt*5.5)
-    if((opening||d?.auto)&&moving){
+    if(first)yaw=a
+    else if(!moving||d?.auto||d?.forward||s.vehicle===2)yaw+=deltaAngle(yaw,a)*Math.min(1,dt*5.5)
+    if((opening||d?.auto||first&&!drag)&&moving){
       camOffset*=Math.exp(-dt*4.4);tilt*=Math.exp(-dt*4.4)
       if(Math.abs(camOffset)<.002)opening=false
     }
     if(!follow)yaw=-Math.PI/2
     const heading=yaw+camOffset
-    if(d)d.yaw=heading+Math.PI/2
+    if(d)d.yaw=(first?a:heading)+Math.PI/2
     const x=pose.x,z=pose.y
-    character.position.set(x,.27+(moving?.07*Math.sin(t*32):0),z)
+    character.position.set(x,.27+(moving&&!first?.07*Math.sin(t*32):0),z)
     character.rotation.y=-a
     const current=s.vehicle===2?(rides[carBody(s)]||models[2]):models[s.vehicle+(s.helmet?0:3)]
-    const steering=lastAngle===null?0:clamp(deltaAngle(lastAngle,a)*4,-1,1)
-    const travel=lastMetres===null?0:Math.max(0,s.ridden-lastMetres)
-    const speed=d?.velocity||0
-    current.userData.animate?.(speed,speed<prevSpeed-.25||d?.stopped,travel,steering)
-    lastMetres=s.ridden;lastAngle=a;prevSpeed=speed
-    models.forEach(m=>m.visible=m===current)
+    const travel=Math.max(0,(d?.travel??0)-lastMetres)
+    const speed=d?.velocity||0,curvature=pose.curvature||0
+    current.userData.animate?.(speed,speed<prevSpeed-.25||d?.stopped,travel,curvature)
+    lastMetres=d?.travel??0;prevSpeed=speed
     const car=s.vehicle===2
+    interior.visible=first&&car
+    if(interior.visible)interior.userData.steer(curvature,d?.kmh??0)
+    models.forEach(m=>m.visible=m===current&&!interior.visible)
+    if(current.userData.rider)current.userData.rider.visible=!first
     headlight.position.set(car?6:2.41,car?5:4.03,0)
     shade.position.set(x+.58,.32,z-.62);shade.scale.set(car?7:3.88,car?3.9:s.vehicle===1?1.88:1.455,1);shade.rotation.z=-a
     if(s.stop!==lastStop){
@@ -297,6 +315,11 @@ export async function makeView(canvas,report){
       const start=item.start
       camera.position.set(x+Math.sin(orbit+start)*r,item.height*.8+r*item.pitch,z+Math.cos(orbit+start)*r)
       camera.lookAt(x,item.height*.46,z)
+    }else if(first){
+      const [forward,height,side]=car?[.13,4.88,-1.23]:s.vehicle===1?[1.46,5.36,0]:[.02,5.95,0]
+      const eye=camera.position
+      eye.set(x+forward*Math.cos(a)-side*Math.sin(a),height,z+forward*Math.sin(a)+side*Math.cos(a))
+      camera.lookAt(eye.x+Math.cos(heading),height-Math.tan((car?.075:.205)+tilt),eye.z+Math.sin(heading))
     }else{
       const distance=(follow?(car?49:44):226)*zoom
       const pitch=follow?.35+tilt:.96

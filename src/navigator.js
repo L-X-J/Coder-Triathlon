@@ -1,5 +1,5 @@
 import {dist,length,nearest,nodes,other,route} from './world.js'
-import {approach,curve,driverSide,lanes,makeTurn,poseAt,forwardU,laneOf,link,outgoing,solidStart,turnLane} from './lanes.js'
+import {approach,curve,commitAt,driverSide,lanes,makeTurn,poseAt,forwardU,laneOf,link,outgoing,solidStart,turnLane} from './lanes.js'
 
 // Pricing uses the unweighted street graph. Only assisted navigation trades
 // extra metres for less time in slow or stopped traffic.
@@ -15,8 +15,8 @@ export function congestion(s){
 export function planRoute(s,goal,keepDirection=false,closed=null){
   const p=s.player,{e,n,dir,distance:gap}=approach(s),destination=nearest(goal)
   const lane=laneOf(s)
-  const committed=s.turn&&s.turn.node===n.id&&gap<=curve
-  const leaving=s.turn&&s.turn.node!==n.id&&e.length-gap<=curve
+  const committed=s.turn&&s.turn.node===n.id&&gap<=commitAt(e,n)
+  const leaving=s.turn&&s.turn.node!==n.id&&e.length-gap<=(s.turn.span??curve)
   const fixed=keepDirection||committed||leaving
   const simple=route(p,goal)
   const restricted=lane!==2&&n.edges.length>=3&&(fixed||simple[1]===n)&&gap<=solidStart(e,n)+13
@@ -126,7 +126,7 @@ export function laneGuide(s,d,goal,range=1500){
       const at=j/count*length
       const t=Math.min(1,at/Math.max(5,Math.min(35,length-curve)))
       const offset=side+(desired-side)*t
-      points.push(poseAt(e,dir,start+at,offset,start+at<=curve?turn:next))
+      points.push(poseAt(e,dir,start+at,offset,turn&&start+at<=(turn.span??curve)?turn:next))
     }
     span+=length
     turn=next;side=next?.exit??desired

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {reeds} from './riparian.js'
 import {bake,bar,batch,box,randomSource,TAU} from './shapes.js'
 import {sights,water,roads,blocks} from '../world.js'
 
@@ -60,7 +61,7 @@ function embankment(scene,rings){
 
 // The far tree line absorbs the silhouettes of the bare, simplified islands.
 // Nearby branches use the same cutout material as park trees.
-export function lakeGardens(scene,wet,busy,tree,trees,pieces){
+export function lakeGardens(scene,wet,busy,tree,trees,pieces,relief){
   const random=randomSource(7893)
   const rock=batch(scene,new T.DodecahedronGeometry(1),new T.MeshLambertMaterial(),280,325)
   const shore=water.find(([outer])=>outer.some(([u,v])=>u<2500&&v>5500&&v<8500)&&outer.some(([u,v])=>u>5000&&u<5800&&v<6100))
@@ -97,13 +98,13 @@ export function lakeGardens(scene,wet,busy,tree,trees,pieces){
       const a=random()*TAU,d=(id===0?41:23)+random()*radius
       const u=x+d*Math.cos(a),v=z+d*Math.sin(a)
       if(wet(u,v)||busy(u,v)||id===0&&Math.abs(x-u)<12&&v>z&&v<z+117)continue
-      const ground=id===0&&d<78?Math.min(15.5,(78-d)*.445)-.73:-1.31
+      const ground=id===0&&d<78?Math.min(15.5,(78-d)*.445)-.73:Math.max(-1.31,relief?.(u,v)??-2)
       const h=8+random()*14
       if(i%3===0&&d>72)tree(u,v,h,random()<.13?1:0,ground)
       else{
         const scale=.74+random()*.52
-        trees(u,ground+h*.47,v,h*.68*scale,h*.56,h*.65,tint(),a)
-        trees(u+2,ground+h*.72,v-3,h*.42,h*.37,h*.38,tint(),a+.8)
+        trees(u,ground+h*.38,v,h*.51*scale,h*.44,h*.56,tint(),a)
+        trees(u+2,ground+h*.64,v-3,h*.31,h*.32,h*.34,tint(),a+.8)
       }
     }
   }
@@ -121,6 +122,7 @@ export function lakeGardens(scene,wet,busy,tree,trees,pieces){
       }
     }
   }
+  reeds(scene,shore[0],rock,busy,tree,trees)
   rock.finish()
 }
 

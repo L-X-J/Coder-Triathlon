@@ -34,3 +34,19 @@ leafy_grass_diff.webp
 wide_street_02_1k.hdr
   Wide Street 02 — Sergej Majboroda
   https://polyhaven.com/a/wide_street_02
+
+第三阶段补充 · Poly Haven，Amal Kumar，CC0 1.0
+可修改并随游戏重新分发，无额外署名要求。以下原站 1K JPG 的 MD5 已与
+Poly Haven /files 接口核对。无语义版本号，以发布日期与内容校验值定位。
+ffmpeg -i <原图.jpg> -c:v libwebp -quality 91 -compression_level 5 <本地.webp>
+未嵌入网站预览、商标或说明文字。
+
+worn_asphalt_diff.webp — Worn Asphalt，2025-10-02
+https://polyhaven.com/a/worn_asphalt
+https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/worn_asphalt/worn_asphalt_diff_1k.jpg
+MD5 8777234b139e454eaabcda0eb8115e45
+
+granite_tile_04_diff.webp — Granite Tile 04，2025-12-12
+https://polyhaven.com/a/granite_tile_04
+https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/granite_tile_04/granite_tile_04_diff_1k.jpg
+MD5 595d91a7ea4a3c4f9ba63186b070a2a4

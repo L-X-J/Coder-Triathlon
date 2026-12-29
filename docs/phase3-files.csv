@@ -1,0 +1,89 @@
+﻿游戏内文件,字节,SHA-256,作者或来源,许可,来源明细
+src/hangzhou.json,414059,d4f8dc725536d89696363a8d0b4b0f0cf7a88c9e742e18bbe9bd797d0f2586d0,OpenStreetMap contributors,ODbL 1.0,public/map-data.txt
+src/scene/architecture/air-map.webp,9712,b5ada3bae7c29b3e077e73aa7329347dea12d11c1955fe392426274e0f791043,tevy,CC0 1.0,public/architecture.txt
+src/scene/architecture/air-normalMap.webp,12750,033cd3cbf9f9cd12636017800ddc10384b5fee06fa810416b4d79272eb9c1ee5,tevy,CC0 1.0,public/architecture.txt
+src/scene/architecture/air-roughnessMap.webp,12884,14ba816e00409ddb7e13dad3bb5a6b3403ddc674ae7dcfd0c07fa0660994dcdc,tevy,CC0 1.0,public/architecture.txt
+src/scene/architecture/balcony-map.webp,85682,bb7328c1c613bd369b460dc75793d86920f54e0a31bcd92df8449362dae480c9,tevy,CC0 1.0,public/architecture.txt
+src/scene/architecture/balcony-normalMap.webp,1174,6abeb11c99fbe45087c063b296d1821183a76e308cdf06e19300413288406e67,tevy,CC0 1.0,public/architecture.txt
+src/scene/architecture/balcony-roughnessMap.webp,64290,88555858db1eda019c6b22ea00688d0698b9682500414e5b35980fd54824efac,tevy,CC0 1.0,public/architecture.txt
+src/scene/architecture/grille-map.webp,75424,60d7d0aff9b0208c123449f60e4226d8335f9d7a4b7addb26ab0205c54f1498c,tevy,CC0 1.0,public/architecture.txt
+src/scene/architecture/grille-normalMap.webp,1580,009e8d68cfb9b83ec4b2991a753a08918ac1a3979b6cf50929a0615ca9531164,tevy,CC0 1.0,public/architecture.txt
+src/scene/architecture/grille-roughnessMap.webp,55918,b2cf1109e2d287eb59025550f4d919bdc99ec7e01293814afad5778cf4b409fb,tevy,CC0 1.0,public/architecture.txt
+src/scene/architecture/modules.glb,627496,2c68d1d2ff0afb77b6c25b9eb7af4897c95febea8e655fea6bd2e17a4d4d0d7f,tevy,CC0 1.0,public/architecture.txt
+src/scene/architecture/mullions-map.webp,8642,cc5b5b1a35bc3af21cf694836b490c3a3a326e8ef1a35ffabf116ce0db5800c4,tevy,CC0 1.0,public/architecture.txt
+src/scene/architecture/mullions-normalMap.webp,732,bc7b19641c8584db0222538d18bb96b8da642d894d482ed78082abc960aa2958,tevy,CC0 1.0,public/architecture.txt
+src/scene/architecture/mullions-roughnessMap.webp,8412,ba07167a6fdd3b4a2b891f93eb715e9360e4b691c1dfbac61760794115f0e7ee,tevy,CC0 1.0,public/architecture.txt
+src/scene/architecture/tank-map.webp,3980,62d556ebc065597bd879e7125f9c6b907bf22741105eb3c6a5e73d11d51192d7,tevy,CC0 1.0,public/architecture.txt
+src/scene/architecture/tank-normalMap.webp,3222,b7d412ea3238ef0ad3e3fa658cd49773653007533b2bc0e1174d6efd3a33fa87,tevy,CC0 1.0,public/architecture.txt
+src/scene/architecture/tank-roughnessMap.webp,6816,169e6ded954c55912ca44f42a16b6d5cc568dce56ba2c417f2f0843e9baceb43,tevy,CC0 1.0,public/architecture.txt
+src/scene/fronts.json,111079,cd95a9d8c0960592310be6cfa37476c96f5c33b8a7a80a9009fb332ad5735c0f,杭州铁人三项街面布景,项目许可,docs/architecture.md
+src/scene/garage/courier-normal.webp,16712,853bee65cefb0a16be5e0326de3d69e9777d6ce59d304de0b97d344cada26da2,tevy,CC0 1.0,public/vehicle-assets.txt
+src/scene/garage/courier-rough.webp,91088,e782fa628ae89b0c1bcf774de719716f4a371e2eaeb99852d37534da562b2f09,tevy,CC0 1.0,public/vehicle-assets.txt
+src/scene/garage/courier.webp,122052,c9862213ee864ed37451af2a1cbe5170f318667afbe0eb1f0ee4bb18597b2f15,tevy,CC0 1.0,public/vehicle-assets.txt
+src/scene/garage/delivery-scooter0.glb,1174124,7c545dfb89b2cb41a881bb77698561ff31e702078a466e1b8fd72eb0332fc80d,tevy,CC0 1.0,public/vehicle-assets.txt
+src/scene/garage/hatchback0.glb,1193284,3c231393b8edb32a988063fd74b397e8ee9753f7f8060c40ad7a06e4f71e6ec9,tevy,CC0 1.0,public/vehicle-assets.txt
+src/scene/garage/hatchback2.glb,134476,e746c3b0acaf7af0d8b2a451b53423b95523b8d5ad7d4bb3577afa3ba763e30e,tevy,CC0 1.0,public/vehicle-assets.txt
+src/scene/garage/leather-normal.webp,393116,f15018aef6337c98d030f51f31f3845f8cb1d202efdafd7dba166ecfbbdd3d7e,Rob Tuytel / Poly Haven,CC0 1.0,public/transit-assets.txt
+src/scene/garage/sedan0.glb,4316980,5cba2ded0cf28e49734c33836e6512115e0bd0342ac7c54ccadd2acc41b6744d,tevy,CC0 1.0,public/vehicle-assets.txt
+src/scene/garage/sedan2.glb,196216,d02f109e6808ff47d526d2cfb0c915c45b5fd8105e93e965337a48111d4570dc,tevy,CC0 1.0,public/vehicle-assets.txt
+src/scene/garage/suv0.glb,1134560,ff65d0b7feaf1afcef2db83041e0828135476229c56c8e26c3999c18f787937e,tevy,CC0 1.0,public/vehicle-assets.txt
+src/scene/garage/suv2.glb,115268,a2c3943c82962866493edc2acde0fdf1ef0074df6dd3fe27522d5d1470d6de04,tevy,CC0 1.0,public/vehicle-assets.txt
+src/scene/garage/transit.glb,1055120,09efdf7334a7a4985030c50dfa397a9cfe5f63f0594b7f94cb816faaf92122d4,tevy,CC0 1.0,public/transit-assets.txt
+src/scene/garage/tyre.webp,19452,4925d92c80d6c3e69db460fc7fc1dd2f80fc45d1166abd372700009211018d72,tevy,CC0 1.0,public/vehicle-assets.txt
+src/scene/materials/aerial_asphalt_01_diff.webp,343754,3f6d898ae3801ae8d03a1a8a90f68787330440aff5d9f374e7101f5f01aad44f,Poly Haven 及清单所列作者,CC0 1.0,public/street-materials.txt
+src/scene/materials/asphalt_04_arm.webp,31116,bceeb0f03eb84a1b15463f94f73b54087780eb9c6672678f17f104a191e4b179,Poly Haven 及清单所列作者,CC0 1.0,public/street-materials.txt
+src/scene/materials/asphalt_04_diff.webp,300496,6364b2b381c26dbb81ec7ffd0b1fa7ffe981e6c3198abfe27e51d062d335f6c3,Poly Haven 及清单所列作者,CC0 1.0,public/street-materials.txt
+src/scene/materials/asphalt_04_disp.webp,84706,f181b29e05099c2eba81eef7dd52926b5f560e2ec2ed27571807fa299ba5f014,Poly Haven 及清单所列作者,CC0 1.0,public/street-materials.txt
+src/scene/materials/asphalt_04_nor_gl.webp,226100,fd8ed9169435eeb6eb412ea6dc329ef5e36b3adc661518d1487451577be9b603,Poly Haven 及清单所列作者,CC0 1.0,public/street-materials.txt
+src/scene/materials/bark_platanus_diff.webp,232968,0debada567505c62077f13aab3a3aaaa29b901b5893caad7ba595e09b5598657,Poly Haven 及清单所列作者,CC0 1.0,public/street-materials.txt
+src/scene/materials/concrete_diff.webp,240424,78309fb2ef3161cebd21015c124ec687aa19dc6c3f933368867cc5675fc8a1f5,Poly Haven 及清单所列作者,CC0 1.0,public/street-materials.txt
+src/scene/materials/concrete_pavement_02_arm.webp,50428,e0066462c500eb482056ca72f3b736f82daf564410de766fb61cab313d060954,Poly Haven 及清单所列作者,CC0 1.0,public/street-materials.txt
+src/scene/materials/concrete_pavement_02_diff.webp,309508,23a9d476384f99755a8fc147691e0bcacdd7b733a8f8a0aeb5b889e84e859863,Poly Haven 及清单所列作者,CC0 1.0,public/street-materials.txt
+src/scene/materials/concrete_pavement_02_nor_gl.webp,451198,0a1dafd1ee6f44b227e693dcd6abcdd4577abb1988927017241809f7ddaee2a5,Poly Haven 及清单所列作者,CC0 1.0,public/street-materials.txt
+src/scene/materials/garden_bamboo_leaves.webp,20696,cdd7ecf52108fa38d3438015dc3fffd92b3f6088ef63a880292a5e2ae3a282f4,tevy,CC0 1.0,public/gardens.txt
+src/scene/materials/garden_evergreen_bark.webp,20896,2384913b13eaa7424205884a0ce03c1d9f20c7363c60f83e8a070be3da4d1221,tevy,CC0 1.0,public/gardens.txt
+src/scene/materials/garden_evergreen_bark_normal.webp,15544,75a59d3fc2bc6783387a7172c0cd35d286eed1d7b5b76c9916eabca1530469fe,tevy,CC0 1.0,public/gardens.txt
+src/scene/materials/garden_evergreen_leaves.webp,94302,d0ee4c5a7f880701e560e43110fc707fc717f4ecd890bb8015191facf2ea6f1b,tevy,CC0 1.0,public/gardens.txt
+src/scene/materials/garden_evergreen_leaves_normal.webp,23774,3b16004ab69ba0d198aad633697d139c0278e1b1489abd912aa6257731dfff35,tevy,CC0 1.0,public/gardens.txt
+src/scene/materials/garden_ginkgo_bark.webp,37802,c5b4b2928fc33d040362b0ded1c84626fb934a8b22356288542097b24ffb66cb,tevy,CC0 1.0,public/gardens.txt
+src/scene/materials/garden_ginkgo_bark_normal.webp,43306,5f6ab278a2e5900915900ba685c91812e1208a5ddc29df6a1a067aa3eca4de52,tevy,CC0 1.0,public/gardens.txt
+src/scene/materials/garden_ginkgo_leaves.webp,126322,25fe6eb7e3102d3464f6ecfc0af2b5c717532a8806e9708127ab2dff2e06d4da,tevy,CC0 1.0,public/gardens.txt
+src/scene/materials/garden_ginkgo_leaves_normal.webp,24474,695b9f2135c0d578da16888fc4c4d74e0e385e118523aa24faad609a3a22d400,tevy,CC0 1.0,public/gardens.txt
+src/scene/materials/garden_shoots_leaves.webp,9588,f56f9ae4a1e50e44e4d4f53a9d9489b0cd19f526812c7a86cb40fe9e501c1ce7,tevy,CC0 1.0,public/gardens.txt
+src/scene/materials/garden_trees.glb,3979136,8d82143a178bb8786ba81563866c0a6f421d462f7d8e961375a787e053879606,tevy,CC0 1.0,public/gardens.txt
+src/scene/materials/granite_tile_04_diff.webp,428080,6813d32afaca389668ab0a8b7bd306cbc15d997f69b1c9b8a9aa80f915b2ce2c,Poly Haven 及清单所列作者,CC0 1.0,public/street-materials.txt
+src/scene/materials/leafy_grass_diff.webp,360024,b0cc015d2b2a1e0060d8f1d18f3674c0e9ede677a07ad007a3a848fcef3f3990,Poly Haven 及清单所列作者,CC0 1.0,public/street-materials.txt
+src/scene/materials/plane_bark.webp,118738,05c141e0f7c3caa399c0c52f78eac04c9171a83f034b0697defd3c3386ab160b,tevy,CC0 1.0,public/plane-tree.txt
+src/scene/materials/plane_bark_normal.webp,25116,1e68f1f353239c6ed8ec13c00d9ff4775cbc58efd33d91325e79e99c4244c006,tevy,CC0 1.0,public/plane-tree.txt
+src/scene/materials/plane_leaves.webp,217956,24143ad04262b91066721e6b68e2e1c75712132ed343442d6226106e276bf060,tevy,CC0 1.0,public/plane-tree.txt
+src/scene/materials/plane_leaves_normal.webp,32158,fa740fb39320b83e36a42d94b526cff198d00ab7b9ac723cd73e1d3050635373,tevy,CC0 1.0,public/plane-tree.txt
+src/scene/materials/plane_tree.glb,2234416,a37a8c043ab2894d682b4685a275340bc4eb77c417d1cae58ec630122649ff5b,tevy,CC0 1.0,public/plane-tree.txt
+src/scene/materials/west_lake.dem,204800,622d5e5b018966fe64262a2fb46f67e78788410b8420172a953e4daaa78df973,Mapzen / USGS / NASA / NGA / NOAA,公有领域高程,public/gardens.txt
+src/scene/materials/wide_street_02_1k.hdr,1519162,2d496622629e51276846e1149afd9040fa889cb3a26bed4c7d4d6c31ebaed9ad,Poly Haven 及清单所列作者,CC0 1.0,public/street-materials.txt
+src/scene/materials/worn_asphalt_diff.webp,382088,f0ab37c849837de53191cbc41823c01a926b6a5e61e9bc2097aa9aaa874755ee,Poly Haven 及清单所列作者,CC0 1.0,public/street-materials.txt
+src/scene/rider.glb,305832,375fb066c664faa99f125e7fdd1acd5485d85dc3e6f767af4fb8ac7ff1b7da4c,Quaternius,CC0 1.0,docs/guide.md
+src/scene/street-props/cycle0-map.webp,4060,6a20eb1f86fc939de911bacdaa6f90dc44f7338cd0175980e48eb76c60f9f077,tevy,CC0 1.0,public/street-props.txt
+src/scene/street-props/cycle0-normalMap.webp,472,0ee0601ea9b0191d7c11d3eb593b14804b9861639fa184bc3e660e4af2f20c7b,tevy,CC0 1.0,public/street-props.txt
+src/scene/street-props/cycle0-roughnessMap.webp,5258,210a31d18ced79c18420b9ac20719e77fb17ad35a5fbbc0238c5221f7a25daf9,tevy,CC0 1.0,public/street-props.txt
+src/scene/street-props/cycle1-map.webp,172,7d6af8c090593ff2ed30831f4cc1dac2473d1c5a1a4cca7c59c3296c81abc1b4,tevy,CC0 1.0,public/street-props.txt
+src/scene/street-props/hydrant0-map.webp,12588,bd6df4ed6920095520951eeaaf01155af8e9c56400d5282c76fed42b8ae55339,tevy,CC0 1.0,public/street-props.txt
+src/scene/street-props/hydrant0-normalMap.webp,12248,99fc271dfb494708e1bc3baa9803c901a3a824719f747481189afae9b01af4a7,tevy,CC0 1.0,public/street-props.txt
+src/scene/street-props/hydrant0-roughnessMap.webp,5150,7aea2711aa22d7fe940494006dde3902bc43b946c3882b9076414a2ce4ba2042,tevy,CC0 1.0,public/street-props.txt
+src/scene/street-props/stall0-emissiveMap.webp,2200,4dac75c1a0d50c541f7328735b321274a26cd2d1e97d77ef3767c5cb6a880f5c,tevy,CC0 1.0,public/street-props.txt
+src/scene/street-props/stall0-map.webp,4718,8356be880f3f8a29e9751d2f9a8c996dc04a4f0857d4961a3b82968008263679,tevy,CC0 1.0,public/street-props.txt
+src/scene/street-props/stall0-normalMap.webp,2106,c7796de3b340f73dee9ce34474062d0cc837ca336d6eae0a5412fab2d0ca2bef,tevy,CC0 1.0,public/street-props.txt
+src/scene/street-props/stall0-roughnessMap.webp,3334,6fd609cc5dd9be6364b6074d9d73b69aa365f56423d268dea8aefe8fc70c3a42,tevy,CC0 1.0,public/street-props.txt
+src/scene/street-props/stand1-map.webp,11740,8d40e4c4e1842c2df085b66965e31565e38f21e14b201cc7efea66cdcd7eb532,tevy,CC0 1.0,public/street-props.txt
+src/scene/street-props/stand1-normalMap.webp,1540,fe2a1ec7c8a67f558c7faa878ff60b8b240d55a07387070fa9df73aba805ad01,tevy,CC0 1.0,public/street-props.txt
+src/scene/street-props/stand1-roughnessMap.webp,8956,fcaa86cdd1df1293c1e61839fbc8a6d6170a36b978fb9823c478c0e87a97bf72,tevy,CC0 1.0,public/street-props.txt
+src/scene/street-props/street.glb,567012,b837fff778b7de54d4f92093e3b1f2d734018b3f929efbcd18de160a25edf224,tevy,CC0 1.0,public/street-props.txt
+src/scene/walkers/casual-walker.glb,445060,779cd27fcc4e54f584ac6f9bb4e5106a12bd980f0d2e0ed631c155f50e975430,tevy,CC0 1.0,public/pedestrians.txt
+src/scene/walkers/casual-walker.webp,44666,b08a847df3003c9720a7c0c0c4ee3d7eb19e6575ee5f73596aa7552d02fb849e,tevy,CC0 1.0,public/pedestrians.txt
+src/scene/walkers/cyclist.glb,442800,bb7e77769a3806ca40efe139e3881f0198e505f0abd90e3f5f81b43b3982da79,tevy,CC0 1.0,public/pedestrians.txt
+src/scene/walkers/cyclist.webp,44116,7dae6392e2e6c9d624c8d5f874f782f3fd1ca95b530f055834b24d0729b48629,tevy,CC0 1.0,public/pedestrians.txt
+src/scene/walkers/dog-walker.glb,439376,3be71e1aa2a84097345d5324ea8322fcf52dd4a3c6e6a4aa72eb1ef4f490abc0,tevy,CC0 1.0,public/pedestrians.txt
+src/scene/walkers/dog-walker.webp,38316,bc912618b287f4e38d59c9668da8c47c882db726951b1dd8c350730027466115,tevy,CC0 1.0,public/pedestrians.txt
+src/scene/walkers/hiker.glb,543660,751280650c3dc0f86636d41294d954ebb8cc7101f8b199fe1ff96d3587427fb6,tevy,CC0 1.0,public/pedestrians.txt
+src/scene/walkers/hiker.webp,46620,1d767308cc32f6d0e2064d371cfc17142d46494b185e296833714d0a95aad878,tevy,CC0 1.0,public/pedestrians.txt
+src/scene/walkers/road-worker.glb,549388,59dbb5b4c6df82c84c932abeb424f068da3505c4ef9cc8ca10745d6f9a20c107,tevy,CC0 1.0,public/pedestrians.txt
+src/scene/walkers/road-worker.webp,48364,6cff92c266d14bc3d9583d171185cf5cea24e12935e845a9d1552a083261d015,tevy,CC0 1.0,public/pedestrians.txt

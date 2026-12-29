@@ -9,11 +9,14 @@ import {traffic} from './scene/vehicles.js'
 import {destination} from './economy.js'
 import {playerChassis} from './physics.js'
 import {chassisShadow,contactShadow,streetGlow} from './scene/lighting.js'
+import {streetIrradiance} from './scene/irradiance.js'
 import {sunlight} from './scene/sunlight.js'
 import {finish} from './scene/finish.js'
 import {reflections} from './scene/reflections.js'
+import {tyreSpray} from './scene/spray.js'
 import {atmosphere} from './scene/weather.js'
 import {prepareMaterials} from './scene/materials.js'
+import {prepareArchitecture} from './scene/architecture.js'
 import {buildCity} from './scene/city.js'
 import {landmarks} from './scene/landmarks.js'
 import {person,walk} from './scene/actors.js'
@@ -162,15 +165,18 @@ export async function makeView(canvas,report){
   const night={value:0}
   scene.userData.evening={value:0}
   scene.userData.sunPower={value:0}
+  scene.userData.minute={value:540}
   const weather=atmosphere(scene),glow=streetGlow(scene),mirror=reflections(scene,camera,renderer)
   await report(33,'加载街景材质和车辆')
   await Promise.all([
-    prepareRider(),prepareMaterials(scene,renderer,night),prepareCars(scene.userData),
+    prepareRider(),prepareMaterials(scene,renderer,night),prepareCars(scene.userData),prepareArchitecture(scene.userData),
     prepareStreetProps(scene),prepareTrees(scene),prepareWalkers(scene)
   ])
-  const render=finish(scene,camera,renderer)
+  const render=finish(scene,camera,renderer),spray=tyreSpray(scene)
   await report(39,'铺设道路和街区')
+  streetIrradiance(scene)
   const {shops,wet}=buildCity(scene,night)
+  delete scene.userData.wall
   await report(60,'布置杭州地标')
   const icons=landmarks(scene,night)
   await report(75,'装配车辆和信号灯')
@@ -261,9 +267,10 @@ export async function makeView(canvas,report){
       centre={...p}
       near=roads.filter(e=>dist(p,e.a)<990||dist(p,e.b)<990||e===nearest(p))
     }
+    scene.userData.minute.value=s.minute
     night.value=clamp((s.minute-1050)/148,0,1)
     const cloudy=s.weather!=='晴',evening=clamp(1-Math.abs(s.minute-1060)/120,0,1)
-    scene.fog.density=focus?.00067:s.weather==='雨'?.00395:cloudy?.00225:.00157
+    scene.fog.density=focus?(cloudy?.00095:.00032):s.weather==='雨'?.00395:cloudy?.00225:.00157
     headlight.intensity=focus?0:(night.value+(cloudy?.16:0))*220
     const pose=playerPose(s),a=pose.angle
     const car=s.vehicle===2,followPitch=car?.185:.214
@@ -367,6 +374,7 @@ export async function makeView(canvas,report){
     camera.updateMatrixWorld()
     // Skip distant groups before submitting their geometry to the GPU.
     const anchor=focus?.site||p
+    scene.userData.updateIrradiance?.(anchor)
     lightCity(anchor,t,!!focus,night.value,evening,s.weather)
     activate(anchor,!!focus)
     scene.userData.updateBlocks?.(anchor)
@@ -401,12 +409,14 @@ export async function makeView(canvas,report){
     street(s,t,near,!!focus)
     glow(camera,s,near,night.value,focus||s.stop,braking)
     nav(s,t,focus,d)
+    spray(s,t,speed,focus||s.stop,canvas.height)
     // Prioritise the road while driving in rain. On dry streets only pay
     // for a reflection when water is near the camera or in the view ahead.
     const lake=focus||wet(x,z)||wet(x+Math.cos(heading)*45,z+Math.sin(heading)*45)||
       wet(x+Math.cos(heading-.65)*95,z+Math.sin(heading-.65)*95)||
       wet(x+Math.cos(heading+.65)*95,z+Math.sin(heading+.65)*95)
-    mirror(s.stop?null:!focus&&s.weather==='雨'?.15:lake?-.94:null,character,t,!!focus)
+    mirror(s.stop?null:!focus&&scene.userData.surfaceWater.value>.09?.12:lake?-.94:null,character,t,!!focus)
+    if(interior.visible)scene.userData.updateMirrors?.(renderer,scene,camera,character,t)
     render(speed,focus?Math.hypot(camera.position.x-anchor.x,camera.position.z-anchor.y):0)
   }
   function setQuality(level){

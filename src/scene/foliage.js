@@ -1,6 +1,8 @@
 import * as T from 'three'
+import {loadElevation} from './west-lake.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {randomSource,TAU} from './shapes.js'
+import {gardenAssets,streetLibrary,streetTree,transmitted,coverage} from './arbor.js'
 import treeFile from './materials/plane_tree.glb?url'
 import leavesFile from './materials/plane_leaves.webp'
 import leavesNormal from './materials/plane_leaves_normal.webp'
@@ -20,12 +22,14 @@ export async function prepareTrees(scene){
     if(color)t.colorSpace=T.SRGBColorSpace
     return t
   }
+  const gardens=Promise.allSettled([gardenAssets(scene.userData,load),loadElevation(scene.userData)])
   try{
     const [model,leaves,leafRelief,bark,barkRelief]=await Promise.all([
       new GLTFLoader().loadAsync(treeFile),load(leavesFile,true),load(leavesNormal),load(barkFile,true),load(barkNormal)
     ])
     scene.userData.planeTree={model:model.scene,leaves,leafRelief,bark,barkRelief}
   }catch{ /* The generated canopy is also available offline. */ }
+  await gardens
 }
 
 // Irregular, bent fans share a mipmapped spray. Normals follow the envelope
@@ -96,8 +100,39 @@ export function treeTrunk(low){
   return g
 }
 
+// Build the far cluster from the same nine cutouts that shade the near
+// branches. Small gaps survive mip filtering without a solid disc at centre.
+let groveSpray
+function cutouts(source){
+  if(groveSpray)return groveSpray
+  const canvas=document.createElement('canvas')
+  canvas.width=canvas.height=512
+  const c=canvas.getContext('2d'),rng=randomSource(1957)
+  const tile=source.width/3
+  c.translate(256,256)
+  for(let i=0;i<22;i++){
+    c.save()
+    c.rotate(i*2.4)
+    const j=i%9,width=82+rng()*81,height=119+rng()*61
+    c.drawImage(source,tile*(j%3),tile*Math.floor(j/3),tile,tile,-width*.5,-height-(i%2?0:48)-rng()*38,width,height)
+    c.restore()
+  }
+  // The instance colour already contains the species tint. Keep just
+  // luminance, bark markings and leaf coverage from the original atlas.
+  const pixels=c.getImageData(0,0,512,512)
+  const rgba=pixels.data
+  for(let i=0;i<rgba.length;i+=4){
+    const value=Math.min(255,1.72*rgba[i+1])
+    rgba[i]=rgba[i+1]=rgba[i+2]=value
+  }
+  c.putImageData(pixels,0,0)
+  groveSpray=new T.CanvasTexture(canvas)
+  return groveSpray
+}
+
 let spray
-function branchMap(){
+function branchMap(source){
+  if(source)return cutouts(source)
   if(spray)return spray
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=512
@@ -131,42 +166,24 @@ function branchMap(){
   return spray
 }
 
-function transmitted(shader,data){
-  Object.assign(shader.uniforms,{sunAxis:data.sun,streetNight:data.night})
-  shader.fragmentShader='uniform vec3 sunAxis; uniform float streetNight;\n'+shader.fragmentShader
-    .replace('#include <opaque_fragment>',`
-      vec3 forwardLight=inverseTransformDirection(normalize(vViewPosition),viewMatrix);
-      float through=pow(max(0.,dot(-forwardLight,sunAxis)),4.);
-      outgoingLight+=diffuseColor.rgb*vec3(1.28,1.07,.65)*(.28+through*.99)*(1.-streetNight);
-      #include <opaque_fragment>`)
-}
-
 export function foliage(scene){
   if(scene.userData.software)return new T.MeshLambertMaterial()
-  const mat=new T.MeshLambertMaterial({map:branchMap(),side:T.DoubleSide,alphaTest:.24,alphaToCoverage:true})
+  const mat=new T.MeshLambertMaterial({map:branchMap(scene.userData.planeTree?.leaves.image),side:T.DoubleSide,alphaTest:.24,alphaToCoverage:true})
   mat.onBeforeCompile=shader=>{
     transmitted(shader,scene.userData)
     shader.uniforms.windTime=scene.userData.season
     shader.vertexShader='uniform float windTime; varying float shade;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       float gust=dot(instanceMatrix[3].xz,vec2(.148,.331))+windTime*1.54;
+      float form=sin(instanceMatrix[3].x*1.7+position.x*3.7+position.z*.8);
+      transformed.xz*=1.+.135*form;
+      transformed.y+=.144*form+.08*sin(position.y*7.+instanceMatrix[3].z);
       transformed.xz+=vec2(.026,.012)*sin(gust+position.x*1.55+position.z)*(.65+.4*position.y);
-      shade=.44+.68*smoothstep(-.83,.81,position.y);`)
+      shade=.37+.72*smoothstep(-.83,.81,position.y)+form*.091;`)
     shader.fragmentShader='varying float shade;\n'+shader.fragmentShader
       .replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=vec3(.95,1.08,1.14)*shade;')
   }
   return mat
-}
-
-function sway(shader,data){
-  shader.uniforms.windTime=data.season
-  shader.uniforms.storm=data.rainLevel
-  shader.vertexShader='attribute vec4 _wind;uniform float windTime,storm;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-    #include <begin_vertex>
-    float phase=dot(instanceMatrix[3].xz,vec2(.047,.113));
-    float gust=sin(windTime*1.47+phase)+.46*sin(windTime*2.53-phase*.57);
-    float flutter=sin(dot(position,vec3(.73,.74,.4))+windTime*5.12)*_wind.z;
-    transformed+=vec3(.34,.062,.13)*(gust*_wind.x+.25*flutter)*(1.+storm*1.2);`)
 }
 
 // A single buffer for tufts at the roots, with scattered fallen leaves on
@@ -187,10 +204,10 @@ function treePit(){
       fan(Math.cos(a)*d,.272,Math.sin(a)*d,rng()*TAU,.011+rng()*.044,.08+rng()*.19,col)
     }
   }
-  for(let i=0;i<35;i++){
-    const l=.8+rng()**2*4
+  for(let i=0;i<58;i++){
+    const l=.42+rng()**2*4
     const c=new T.Color(i%3?0xb38849:0x968649).multiplyScalar(.46+.66*rng())
-    fan(l*(i%2?1:-1),.247,2.27*rng()-1.135,TAU*rng(),.023+rng()*.031,.016,c)
+    fan(l*(i%2?1:-1),l<.82?.274:.247,2.27*rng()-1.135,TAU*rng(),.023+rng()*.038,.02,c)
   }
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(p,3))
@@ -241,12 +258,10 @@ function replaceNear(mat,selection,depth){
     compile.call(this,shader,renderer)
     shader.uniforms.grove=selection
     const attr=depth?'attribute vec4 footprint; attribute vec3 envelope;':''
-    shader.vertexShader=attr+'uniform vec4 grove;\n'+shader.vertexShader.replace('#include <project_vertex>',`
-      #include <project_vertex>
-      vec2 delta=footprint.xy-grove.xy;
-      if((abs(envelope.x-1.625)<.001&&dot(delta,delta)<grove.z)||
-         (envelope.z<1.5&&dot(delta,delta)<grove.w))gl_Position=vec4(3.,3.,3.,1.);
-    `)
+    coverage(shader,attr+'uniform vec4 grove;',`
+      abs(envelope.x-1.625)<.001&&grove.z>0.
+        ?-smoothstep(.82*grove.z,grove.z,length(footprint.xy-grove.xy))
+        :envelope.z<1.5&&distance(footprint.xy,grove.xy)<grove.w?0.:1.`)
   }
 }
 
@@ -268,28 +283,7 @@ export function streetTrees(scene){
     bins.push(cell)
   }
   const capacity=128
-  const leafMat=new T.MeshStandardMaterial({vertexColors:true,map:tree.leaves,normalMap:tree.leafRelief,
-    normalScale:new T.Vector2(.39,.39),side:T.DoubleSide,alphaTest:.36,alphaToCoverage:true,roughness:.77})
-  const woodMat=new T.MeshStandardMaterial({vertexColors:true,map:tree.bark,normalMap:tree.barkRelief,roughness:.88})
-  const groups=[[],[]]
-  for(const leaves of [true,false]){
-    const mat=leaves?leafMat:woodMat
-    mat.customProgramCacheKey=()=>leaves?'plane-leaves':'plane-wood'
-    mat.onBeforeCompile=shader=>{
-      sway(shader,data)
-      if(leaves)transmitted(shader,data)
-    }
-    const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:leaves?mat.map:null,alphaTest:mat.alphaTest})
-    depth.onBeforeCompile=shader=>sway(shader,data)
-    for(const [i,lod] of groups.entries()){
-      const geo=tree.model.getObjectByName((leaves?'leaves':'bark')+i).geometry
-      const m=new T.InstancedMesh(geo,mat,i&&leaves?2*capacity:capacity)
-      m.customDepthMaterial=depth
-      m.castShadow=m.receiveShadow=true
-      m.instanceMatrix.setUsage(T.DynamicDrawUsage)
-      m.count=0;scene.add(m);lod.push(m)
-    }
-  }
+  const {library,all}=streetLibrary(scene,capacity)
   const base=new T.InstancedMesh(treePit(),new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),capacity)
   base.receiveShadow=true
   scene.add(base)
@@ -300,9 +294,10 @@ export function streetTrees(scene){
   let lastQuality=-1,lastHeight=0
   data.updateTrees=camera=>{
     const q=data.quality.value,{x,y,z}=camera.position
-    if(q===lastQuality&&(x-selection.value.x)**2+(z-selection.value.y)**2+(y-lastHeight)**2<1.5)return
+    if(q===lastQuality&&(x-selection.value.x)**2+(z-selection.value.y)**2+(y-lastHeight)**2<.49)return
     lastQuality=q;lastHeight=y
-    const near=[0,0,26,50][q],reach=Math.sqrt(Math.max(0,[0,43,78,126][q]**2-(y-7)**2))
+    const near=Math.sqrt(Math.max(0,[0,0,26,46][q]**2-(y-7)**2))
+    const reach=Math.sqrt(Math.max(0,[0,43,78,126][q]**2-(y-7)**2))
     const hedgeLimit=Math.max(0,[0,17,30,45][q]**2-y*y)
     const visible=[]
     shrubs.count=0
@@ -336,9 +331,9 @@ export function streetTrees(scene){
     }
     visible.sort((a,b)=>a.r2-b.r2)
     const limit=visible[capacity]?.r2??reach*reach
-    selection.value.set(x,z,limit,hedgeLimit)
+    selection.value.set(x,z,Math.sqrt(limit),Math.sqrt(hedgeLimit))
     base.count=0
-    for(const lod of groups)for(const m of lod)m.count=0
+    for(const m of all)m.count=0
     for(const {r2,u,v,j,cell} of visible){
       if(r2>=limit)break
       const a=cell.instanceMatrix.array,k=j*16
@@ -346,27 +341,7 @@ export function streetTrees(scene){
       const dx=target.x-x,dz=target.z-z
       const t=T.MathUtils.clamp(((u-x)*dx+(v-z)*dz)/Math.max(.01,dx*dx+dz*dz),0,1)
       if((u-x-dx*t)**2+(v-z-dz*t)**2<2&&y+(target.y-y)*t<12)continue
-      const twist=Math.atan2(a[k+8],a[k]),scale=a[k+5]/(22.46*.64)
-      const width=scale*(.94+.21*Math.cos(u*.13+v))
-      obj.position.set(u,.22,v);obj.rotation.y=twist;obj.scale.set(width,scale*1.16,width)
-      obj.updateMatrix()
-      const brightness=1.24+.23*Math.sin(u+v*.83)
-      color.setRGB(brightness*1.12,brightness,1.04)
-      const lod=groups[r2+(y-7)**2<near*near?0:1]
-      for(const m of lod){
-        m.setMatrixAt(m.count,obj.matrix)
-        if(m.material===leafMat)m.setColorAt(m.count,color)
-        m.count++
-      }
-      if(lod===groups[1]){
-        // Restore crown coverage at distance, where mipmapping removes
-        // some fine twigs from the sparsest leaf mesh.
-        obj.rotation.y+=2.21
-        obj.scale.y*=.95
-        obj.updateMatrix()
-        lod[0].setMatrixAt(lod[0].count,obj.matrix)
-        lod[0].setColorAt(lod[0].count++,color)
-      }
+      streetTree(library,obj,color,u,v,a[k+5]/.64,Math.atan2(a[k+8],a[k]),Math.sqrt(r2),near,selection.value.z)
       if(r2<42*42){
         const {footprint}=cell.geometry.attributes
         obj.position.y=0;obj.scale.setScalar(1)
@@ -375,11 +350,12 @@ export function streetTrees(scene){
         base.setMatrixAt(base.count++,obj.matrix)
       }
     }
-    for(const m of [base,shrubs,...groups[0],...groups[1]]){
+    for(const m of [base,shrubs,...all]){
       m.visible=m.count>0
       if(!m.visible)continue
       m.instanceMatrix.needsUpdate=true
       if(m.instanceColor)m.instanceColor.needsUpdate=true
+      if(m.geometry.attributes.lodMix)m.geometry.attributes.lodMix.needsUpdate=true
       m.computeBoundingSphere()
     }
   }

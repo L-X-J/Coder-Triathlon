@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {ripples,waterLight} from './lake-water.js'
 import {randomSource} from './shapes.js'
 
 // Shared, seamless single-channel noise. The mip chain keeps road grain
@@ -16,17 +17,18 @@ const top=`
 varying vec3 site;
 varying vec2 road;
 varying vec2 size;
-varying float high;
+varying float high,centreY;
 `
 const position=`
   #include <begin_vertex>
   #ifdef USE_INSTANCING
     site=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
+    centreY=instanceMatrix[3].y;
     size=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[2].xyz));
     road=position.xz*size;
   #else
     site=(modelMatrix*vec4(transformed,1.)).xyz;
-    road=site.xz;size=vec2(0.);
+    road=site.xz;size=vec2(0.);centreY=site.y;
   #endif
   high=position.y;
 `
@@ -43,7 +45,9 @@ const stone=`
   float aggregate=1.,surfaceRoughness=.83,elevation=.5;
   float materialAO=1.;
   #ifdef PAVEMENT_MAPS
-    vec2 stoneUV=vec2(q.x,-q.y)/4.04;
+    // Perturb continuous world UVs before sampling *all* PBR channels.
+    vec2 warp=vec2(stains,texture2D(grain,q*.0015).r)-.5;
+    vec2 stoneUV=(vec2(q.x,-q.y)+warp*.144)/3.06;
     aggregate=texture2D(aggregateMap,stoneUV).g*4.84;
     relief=(texture2D(slopeMap,stoneUV).rg-.5)*1.9;
     relief*=fade;
@@ -56,7 +60,9 @@ const stone=`
   #endif
   float rough=texture2D(grain,q*.036).r;
   float facing=1.-abs(normalize(cameraPosition-site).y);
-  if(site.y>.2||site.y<.01){
+  bool vehicleLane=centreY>.02&&centreY<.115;
+  bool cycleLane=size.y>2.8&&size.y<3.&&centreY>.115;
+  if(centreY<.01||site.y>.2||centreY>.15){
     #ifdef PAVEMENT_MAPS
       vec2 grid=road/2.7;
       vec3 slab=texture2D(paverMap,grid).rgb;
@@ -71,6 +77,13 @@ const stone=`
         materialAO=tileARM.r;
         surfaceRoughness=tileARM.g;
       #endif
+      #ifdef WORN_ROAD
+        if(size.y<.25){
+          vec3 granite=texture2D(kerbMap,road*.54).rgb;
+          float seam=smoothstep(.483,.499,abs(fract(road.x*.985)-.5));
+          diffuseColor.rgb=mix(diffuseColor.rgb,granite*.99,.69)*(1.-seam*.55*fade);
+        }
+      #endif
       pool=rainLevel*(.07+.14*stains);
     #else
     vec2 grid=road*vec2(1.45,2.9);
@@ -80,56 +93,78 @@ const stone=`
     float tint=texture2D(grain,(floor(grid)+.5)/256.).r;
     diffuseColor.rgb*=.81+.27*tint+.094*grit-.36*max(edge.x,edge.y)*fade+.085*stains;
     #endif
-  }else if(site.y<.142&&size.y>2.8){
+  }else if(vehicleLane||cycleLane){
     float path=abs(mod(abs(road.y)-.15+.12*(stains-.5),3.5)-1.75);
-    float tyre=(1.-smoothstep(.07,.48,abs(path-.79)))*step(20.,size.y);
+    float approach=smoothstep(11.,27.,size.x*.5-abs(road.x))*step(20.,size.y);
+    float tyre=(1.-smoothstep(.07,.49,abs(path-.79)))*approach;
     float seam=smoothstep(.045,.16,abs(path-1.69));
-    float streak=texture2D(grain,road*vec2(.0007,.012)).r;
+    float streak=mix(stains,texture2D(grain,road*vec2(.0007,.012)).r,approach);
     // Depressions collect a continuous film first. Deep water covers the
     // high-frequency aggregate and yields a much sharper reflection.
-    float basin=texture2D(grain,road*vec2(.00079,.0022)).r;
-    float level=.45*basin+.31*stains+.24*(1.-elevation)-.094*tyre;
-    pool=rainLevel*(.13+.87*smoothstep(.285,.665,level));
+    float basin=texture2D(grain,q*.00089).r;
+    float rut=texture2D(grain,road*vec2(.0017,.0069)).r;
+    float level=.38*basin+.21*stains+.25*(1.-elevation)+.16*mix(basin,rut,approach)+.045*tyre;
+    float puddle=smoothstep(.49,.686,level);
+    pool=rainLevel*(.083+.84*puddle)*(.78+.22*rainLevel);
     float wear=.44*(streak-.5)+.25*(stains-.5)+.18*(grit-.5)+.19*(rough-.5);
     #ifdef PAVEMENT_MAPS
       // Macro wear is world-locked, so there is no seam at a junction.
       vec2 crackUV=q/26.+.006*vec2(stains,basin);
       float cracks=mix(texture2D(wearMap,crackUV).g,
         texture2D(wearMap,vec2(-q.y,q.x)*.018).g,smoothstep(.2,.8,basin)*.59);
-      float patches=texture2D(grain,road*vec2(.00033,.0019)).r;
+      float patches=texture2D(grain,q*.00037).r;
       float scar=mix(1.,clamp(cracks*7.4,.18,2.15),.4+.45*patches);
       float gritMix=mix(1.,clamp(aggregate,.28,2.6),.72);
       diffuseColor.rgb*=scar*gritMix;
+      #ifdef WORN_ROAD
+        float oldMix=smoothstep(.28,.73,patches+.18*(1.-elevation));
+        float erosion=texture2D(wornMap,mat2(.8,.6,-.6,.8)*q*.46).g;
+        float speck=texture2D(aggregateMap,q*1.44).r;
+        vec3 chips=vec3(1.035,.995,.938)*clamp(erosion*14.2,.35,3.6);
+        diffuseColor.rgb*=mix(vec3(1.),chips,(.18+.44*oldMix)*fade);
+        diffuseColor.rgb*=mix(1.,clamp(speck*4.74,.39,2.53),.37*fade);
+        relief+=(vec2(erosion,speck)-vec2(.07,.21))*.19*fade;
+        surfaceRoughness=clamp(surfaceRoughness+.055*oldMix-.12*tyre,.44,.95);
+      #endif
       pool*=clamp(1.12-(aggregate-1.)*.28,.53,1.);
-      vec2 patchUV=road*vec2(.061,.22);
+      vec2 patchUV=(road+vec2(size.x*.5+size.x*.31,1.231))*vec2(.077,.295);
       vec2 cut=abs(fract(patchUV)-.5);
       float seed=texture2D(grain,(floor(patchUV)+.5)/256.).r;
       float gap=max(cut.x-.157,cut.y-.275)+.026*(stains-.5)+.009*(rough-.5);
-      float repair=step(.82,seed)*step(19.,size.y)*fade;
+      float repair=step(.73,seed)*approach*fade;
       float tar=(1.-smoothstep(.0,.024,abs(gap)))*repair;
-      diffuseColor.rgb*=1.-repair*(1.-smoothstep(-.009,.006,gap))*.19-tar*.24;
+      diffuseColor.rgb*=1.-repair*(1.-smoothstep(-.009,.006,gap))*.29-tar*.42;
       surfaceRoughness-=tar*.18;
     #endif
-    float gutter=smoothstep(1.12,1.45,abs(road.y))*(1.-step(3.,size.y));
-    diffuseColor.rgb*=.99+(wear-.23*tyre+.04*seam-.23*gutter)*fade-.43*pool;
+    float gutter=smoothstep(.44,1.45,abs(road.y))*(1.-step(3.,size.y));
+    diffuseColor.rgb*=.99+(wear-.31*tyre+.04*seam*approach-.35*gutter)*fade-.35*pool-.11*rainLevel;
   }else{
-    float chip=smoothstep(.41,.88,grit*.7+rough*.3);
+    float outline=min(size.y*.5-abs(road.y),size.x*.5-abs(road.x));
+    float abrasion=1.-smoothstep(.0,.031,outline);
+    float chip=smoothstep(.44,.87,grit*.67+rough*.33+.18*abrasion);
     float flake=1.-smoothstep(.43,.83,aggregate);
-    float wear=(.4*chip+.65*flake+.17*stains)*fade;
+    float wear=(.63*chip+.53*flake+.18*stains+.13*abrasion)*fade;
+    if(wear>.89)discard;
     diffuseColor.rgb=mix(diffuseColor.rgb*.83,vec3(.091,.095,.102),clamp(wear,0.,1.))*(1.-.24*rainLevel);
     pool=.28*rainLevel;
     relief*=.61;
   }
   diffuseColor.rgb*=mix(1.,materialAO,.76);
-  if(site.y<.142&&size.y>2.8)diffuseColor.rgb*=.77;
-  surfaceRoughness=mix(surfaceRoughness,.095,pool*.96);
+  if(vehicleLane||cycleLane)diffuseColor.rgb*=.68;
+  surfaceRoughness=mix(surfaceRoughness,.115,pool*.91);
+  if(raining>.0){
+    float age=fract(season*1.86+texture2D(grain,(floor(q*2.7)+.5)/256.).r);
+    float ring=abs(length(fract(q*2.7)-.5)-age*.52);
+    float impact=(1.-smoothstep(.01,.057,ring))*(1.-age)*pool*fade;
+    relief+=(fract(q*2.7)-.5)*impact*.31;
+  }
 
 `
 const microNormal=`
   #include <normal_fragment_maps>
   if(high>.49){
     vec3 slope=vec3(relief.x,0.,-relief.y);
-    normal=normalize(normal+mat3(viewMatrix)*slope*(.67-.57*pool));
+    normal=normalize(normal+mat3(viewMatrix)*slope*(.81-.59*pool));
   }
 `
 const mirrorUV=`
@@ -146,12 +181,14 @@ const wetRoad=`
     vec3 reflected=haze*.53;
     if(plane>.0){
       vec2 streak=vec2((grit-.5)*.012,(rough-.5)*.054+(grit-.5)*.032)*fade;
-      vec2 ripples=(streak+relief*.057)*(1.-.73*pool);
-      reflected=planar(site,ripples,.24+3.5*surfaceRoughness,reflected);
+      vec2 ripples=(streak+relief*.066)*(1.-.63*pool);
+      ripples+=vec2(.007,.026)*(texture2D(grain,q*.005).rr-.5)*fade*(1.-pool);
+      float blur=.48+4.35*surfaceRoughness;
+      reflected=planar(site,ripples,blur,reflected);
     }
     // Do not extinguish direct headlights and the specular BRDF under water.
-    float f=pow(facing,2.65);
-    outgoingLight=mix(outgoingLight,reflected,min(.84,pool*(.16+.78*f)))+
+    float f=pow(facing,3.8);
+    outgoingLight=mix(outgoingLight,reflected,min(.8,pool*(.11+.92*f)))+
       reflectedLight.directSpecular*pool*.33;
   }
 `
@@ -163,38 +200,6 @@ const ground=`
   #endif
   diffuseColor.rgb*=.72+.46*turf+(.32*stains+.14*grit-.21)*fade;
 `
-const ripples=`
-  vec2 wind=vec2(season*.009,season*.0035);
-  vec2 fetch=mat2(.875,.484,-.484,.875)*q;
-  float a=texture2D(grain,fetch*vec2(.0016,.0108)+wind).r;
-  float b=texture2D(grain,vec2(fetch.y*.016,fetch.x*.0037)-wind*.56).r;
-  float swell=texture2D(grain,q*.00066+wind*.28).r;
-  vec2 chop=vec2(sin(dot(q,vec2(.39,.69))+season*1.04+swell*5.7),
-                 sin(dot(q,vec2(-.93,.16))-season*1.41+swell*7.6));
-  vec3 wave=normalize(vec3(.18*(b-.5)+chop.x*.029,1.,.23*(a-.5)+chop.y*.028));
-  vec3 eye=normalize(cameraPosition-site);
-  float fresnel=pow(1.-clamp(dot(wave,eye),0.,1.),4.1);
-  // A blurred hydrography mask estimates shallows. Trace the refracted
-  // direction into a sediment layer, then apply coloured extinction.
-  float bay=texture2D(shoreDepth,(q+vec2(0.,1700.))/vec2(14500.,17500.)).a;
-  float depth=.24+4.2*smoothstep(.46,.997,bay);
-  vec3 ray=refract(-eye,wave,1./1.333);
-  vec2 bed=q+ray.xz*depth/max(.1,-ray.y);
-  float silt=texture2D(grain,bed*.039).r;
-  vec3 shallow=vec3(.285,.31,.185)*(.61+.65*silt);
-  vec3 extinction=exp(-vec3(.94,.47,.42)*depth);
-  diffuseColor.rgb=mix(vec3(.016,.084,.082),shallow,extinction)*(.85+.25*a);
-`
-const waterLight=`
-  vec3 reflected=mix(haze,zenith,clamp(eye.y,0.,1.));
-  if(plane<-.5&&plane>-1.5){
-    vec2 bend=wave.xz*vec2(.075,.208);
-    reflected=planar(site,bend,.38+.81*stains,reflected);
-  }
-  float shine=max(0.,dot(reflect(-eye,wave),solar));
-  vec3 glint=vec3(1.,.8,.51)*(pow(shine,740.)*4.2+pow(shine,80.)*.11)*sunPower;
-  outgoingLight=mix(outgoingLight,reflected,.21+.72*fresnel)+glint;
-`
 export function surface(scene,kind){
   const mat=kind==='road'&&!scene.userData.software?new T.MeshStandardMaterial():new T.MeshLambertMaterial()
   if(kind==='road')mat.userData.pavement=true
@@ -202,6 +207,7 @@ export function surface(scene,kind){
   const {maps}=scene.userData
   if(kind==='road'&&maps.asphalt&&maps.normal&&maps.paving&&maps.wear)mat.defines.PAVEMENT_MAPS=1
   if(kind==='road'&&maps.asphaltARM&&maps.asphaltHeight&&maps.pavingNormal&&maps.pavingARM)mat.defines.ROAD_RELIEF=1
+  if(kind==='road'&&maps.granite&&maps.worn)mat.defines.WORN_ROAD=1
   if(kind==='grass'&&maps.grass)mat.defines={GRASS_MAP:1}
   const effect={road:stone,water:ripples,grass:ground}[kind]
   const finish={road:wetRoad,water:waterLight}[kind]||''
@@ -211,9 +217,11 @@ export function surface(scene,kind){
     Object.assign(shader.uniforms,{grain:{value:noise},rainLevel,season,reflection,projector,plane,
       haze:{value:scene.fog.color},zenith:sky,solar:sun})
     if(kind==='road'){
-      Object.assign(shader.uniforms,{aggregateMap:maps.asphalt,slopeMap:maps.normal,wearMap:maps.wear,paverMap:maps.paving,
+      shader.uniforms.rainLevel=scene.userData.surfaceWater
+      shader.uniforms.raining=rainLevel
+      Object.assign(shader.uniforms,{wornMap:maps.worn,kerbMap:maps.granite,aggregateMap:maps.asphalt,slopeMap:maps.normal,wearMap:maps.wear,paverMap:maps.paving,
         aggregateARM:maps.asphaltARM,heightField:maps.asphaltHeight,paverSlope:maps.pavingNormal,paverARM:maps.pavingARM})
-      shader.fragmentShader='uniform sampler2D aggregateMap,slopeMap,wearMap,paverMap,aggregateARM,heightField,paverSlope,paverARM;\n'+
+      shader.fragmentShader='uniform float raining; uniform sampler2D wornMap,kerbMap,aggregateMap,slopeMap,wearMap,paverMap,aggregateARM,heightField,paverSlope,paverARM;\n'+
         shader.fragmentShader.replace('#include <normal_fragment_maps>',microNormal)
           .replace('#include <roughnessmap_fragment>','float roughnessFactor=surfaceRoughness;')
     }

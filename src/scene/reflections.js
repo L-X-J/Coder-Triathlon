@@ -13,18 +13,24 @@ export function reflections(scene,camera,renderer){
   const config={type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType,
     generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter}
   const target=new T.WebGLRenderTarget(1,1,config)
-  const cube=new T.WebGLCubeRenderTarget(1,config)
-  const probe=new T.CubeCamera(.24,265,cube)
+  // Two finished cubes and one write-only target. Rotating the three
+  // keeps half-captured faces and stale mip levels out of the shading pass.
+  const chain=Array.from({length:3},()=>new T.WebGLCubeRenderTarget(1,config))
+  const probe=new T.CubeCamera(.24,265,chain[0])
   probe.layers.enable(2)
   probe.coordinateSystem=renderer.coordinateSystem
   probe.updateCoordinateSystem()
-  const last=new T.Vector3(1e5,0,1e5),origin=new T.Vector3()
-  let updated=-1,face=0,skyState=-1,mirrorTime=-1
+  const last=new T.Vector3(1e5,0,1e5),origin=new T.Vector3(),heading=new T.Vector3()
+  let updated=-1,face=0,skyState=-1,mirrorTime=-1,front=0,complete=-1,previousFront=0
   function capture(tier,character,t,tour){
     const resolution=tiers[tier].cube
+    if(!resolution){
+      if(data.probeWeight.value)for(const target of chain)target.setSize(1,1)
+      data.probeWeight.value=0
+      data.localProbe.value=data.oldProbe.value=null
+      return
+    }
     const state=data.night.value+2*data.rainLevel.value
-    // In landmark view the saved vehicle can be kilometres away. Keep
-    // the probe on the viewing side of the building, above the street.
     if(tour){
       const focus=data.sightLine.value
       origin.set(focus.x,focus.y,focus.z).lerp(camera.position,.63)
@@ -32,20 +38,20 @@ export function reflections(scene,camera,renderer){
       origin.copy(character.position)
       origin.y=1.28
     }
-    const fresh=!data.probeWeight.value||cube.width!==resolution||t<updated||
+    const fresh=!data.probeWeight.value||chain[0].width!==resolution||t<updated||
       Math.abs(state-skyState)>.14||last.distanceToSquared(origin)>20**2
-    if(!resolution){data.probeWeight.value=0;return}
-    if(!fresh&&t>=updated&&t-updated<[0,.115,.047,.014][tier])return
-    if(fresh)cube.setSize(resolution,resolution)
+    const interval=[0,.078,.031,.014][tier]
+    data.probeMix.value=T.MathUtils.smoothstep(t-complete,0,interval*5.)
+    if(!fresh&&t-updated<interval)return
+    if(fresh)for(const cube of chain)cube.setSize(resolution,resolution)
+    const next=(front+1)%3,cube=chain[next]
     updated=t
     const savedPlane=plane.value,visible=character.visible
     plane.value=-100
     data.probeWeight.value=0
-    data.localProbe.value=null
+    data.localProbe.value=data.oldProbe.value=null
     character.visible=false
     try{
-      // Refresh all six faces on relocation. Otherwise amortize the cost
-      // across frames and build the mip chain once per complete cycle.
       if(fresh||face===0){
         skyState=state
         last.copy(origin)
@@ -53,6 +59,7 @@ export function reflections(scene,camera,renderer){
         probe.updateMatrixWorld()
       }
       if(fresh){
+        probe.renderTarget=cube
         probe.update(renderer,scene)
         face=0
       }else{
@@ -61,11 +68,22 @@ export function reflections(scene,camera,renderer){
         renderer.render(scene,probe.children[face])
         face=(face+1)%6
       }
+      if(face===0){
+        complete=fresh?t-1:t
+        data.previousCenter.value.copy(fresh?last:data.probeCenter.value)
+        data.probeCenter.value.copy(last)
+        heading.set(1,0,0).applyQuaternion(character.quaternion)
+        data.probeAxis.value.copy(heading)
+        data.probeMix.value=fresh?1:0
+        previousFront=fresh?next:front
+        front=next
+      }
     }finally{
       cube.texture.generateMipmaps=true
       character.visible=visible
-      data.localProbe.value=cube.texture
-      data.probeWeight.value=.93
+      data.localProbe.value=chain[front].texture
+      data.oldProbe.value=chain[previousFront].texture
+      data.probeWeight.value=.94
       plane.value=savedPlane
     }
   }

@@ -5,6 +5,8 @@ import {batch,randomSource,unitBox} from './shapes.js'
 import {environment} from './materials.js'
 import {infill} from './infill.js'
 import {blockDetails} from './block-details.js'
+import {programme,profile,compose} from './architecture.js'
+import {displays} from './directory.js'
 
 // The business names here are scenery. Interactive restaurants and staffed
 // gates have their own address, nameplate, props and order logic in stops.js.
@@ -219,12 +221,18 @@ const minHeights=[20,11,16,45,10],floors=[5,2,4,11,2]
 export function streetBlocks(scene,night,put,trim,shade,wet){
   const random=randomSource(11419)
   const matte=new T.MeshStandardMaterial({roughness:.72,metalness:.09})
-  const roof=batch(scene,pitchedRoof(),roofTiles(scene),420,680,true)
+  const roof=batch(scene,pitchedRoof(),roofTiles(scene),420,935,true)
+  // OSM sites are constructed first. Finish their roof ridges in the same
+  // batches as street fronts before generating the untagged second row.
+  for(const wing of scene.userData.lakesideRoofs||[])roof(...wing)
+  scene.userData.lakesideRoofs=null
   const sign=batch(scene,shopSection(),storefronts(scene),320,320,true)
   const edges=batch(scene,unitBox,matte,420,440,true)
   const board=batch(scene,unitBox,blades(night),320,290,true)
   const add=blockDetails(scene)
-  const neighbours=new Map()
+  const poster=displays(scene,night)
+  const neighbours=new Map(),gates=new Map()
+  scene.userData.gates=gates
   const swatches=Array.from({length:50},(_,i)=>new T.Color((i%10+.5)/10,1-(Math.floor(i/10)+.5)/5,1))
   const lots=scene.userData.software?frontages:frontages.concat(infill(frontages,wet,lot=>{scene.userData.lotOccupied=lot}))
   for(const [id,at,w,depth,style,front=16] of lots){
@@ -232,27 +240,33 @@ export function streetBlocks(scene,night,put,trim,shade,wet){
     const angle=-Math.atan2(e.dy,e.dx)+(side>0?Math.PI:0)
     const xy=(du=0,extra=0)=>along(e,u-du*side,side*(front-extra))
     const {x,y:z}=xy(0,-depth/2)
-    const h=Math.min(depth<10?16:Infinity,minHeights[style]+Math.floor(random()*floors[style])*5)
-    const bounds=[x,z,w,depth+2,h+3,angle]
-    const heritage=style===1||style===4
-    const tone=walls[style][Math.floor(random()*walls[style].length)]
-    const rim=heritage?0x483b36:style===3?0x324e5d:tone
-    const lintel=style===3?5.35:heritage?3.86:4.38
-    put(x,h/2-.78,z,w,h+1.56,depth,tone,angle,bounds)
-    shade(x+3,.262,z-1,w*1.07,1,depth*1.15,0xffffff,angle)
-    if(heritage){
-      trim(x,h+.49,z,w+1.6,1.2,depth+3,0x313f48,angle,bounds)
-      roof(x,h+3.42,z,w+1.8,5.15,depth+3.5,0x465360,angle,bounds)
-      trim(x,h+6,z,w*.89,.49,.94,0x2d414c,angle,bounds)
-    }else{
-      trim(x,h+.48,z,w+.88,1,depth+.99,rim,angle,bounds)
-      if(h>36)trim(x,h+2.21,z,w*.51,3.38,depth*.59,0x97a5ab,angle,bounds)
+    const size=Math.min(depth<10?16:Infinity,minHeights[style]+Math.floor(random()*floors[style])*5)
+    const base=walls[style][Math.floor(random()*walls[style].length)]
+    const kind=programme(e,u,side,style,w,depth,x,z)
+    const plan=profile(kind,e,u,side,w,depth,size,base,style)
+    const {h,tone,housing,podium,lintel,bays,k}=plan
+    const heritage=kind==='lane'||kind==='villa'
+    const rim=heritage?0x483b36:podium?0x404347:tone
+    const span=w/bays
+    const bounds=[x,z,w,depth+2,h+5,angle]
+    // Leave an opening through the planting and fence. Street lamps are
+    // on a separate grid, so only use entrances with a clear approach.
+    const gateList=gates.get(id)||[]
+    const gated=housing&&w>27&&depth>13&&(k%5===0||id===726&&u<100)&&
+      Math.abs((u-29)-43*Math.round((u-29)/43))>5&&
+      !gateList.some(g=>side===g.side&&Math.abs(u-g.u)<170)
+    if(gated){
+      gateList.push({u,side})
+      gates.set(id,gateList)
     }
+    const lot={...plan,x,z,w,depth,angle,style,bounds,front,span,kind,gated,
+      corner:id===391&&side===1&&(u===221||u===273)?(u===221?-1:1):0,
+      bridge:id===391&&side===1&&u===221,ad:id===391&&u>105&&u<150?0:z<4950&&x<5950&&k%3===0?4:null}
+    compose(lot,put,trim,edges,roof,poster)
+    shade(x+3,.262,z-1,w*1.07,1,depth*1.15,0xffffff,angle)
     const walk=xy(0,(front-15.9)*.5)
     trim(walk.x,-.679,walk.y,w,1.837,front-15.7,0x928c81,angle,bounds)
     const face=xy(0,.14)
-    const bays=Math.max(1,Math.round(w/(style===3?14:10)))
-    const span=w/bays
     // The same shop must not repeat on either side of a building joint.
     const key=id*16+side*4+style,used=neighbours.get(key)||[]
     neighbours.set(key,used)
@@ -268,6 +282,9 @@ export function streetBlocks(scene,night,put,trim,shade,wet){
       if(gap>clearance){clearance=gap;seed=choice}
       if(gap>68)break
     }
+    const shops=!gated&&kind!=='depot'
+    add({...lot,seed,decor,shops})
+    if(!shops)continue
     for(let j=0;j<bays;j++){
       const dx=(j+.5)*span-w/2,p=xy(dx,.06)
       used.push({spot:u-side*dx,code:(seed+j*3)%10})
@@ -281,7 +298,6 @@ export function streetBlocks(scene,night,put,trim,shade,wet){
         edges(pole.x,mid,pole.y,.107,tall?3.4:1.68,1.02,0x303940,angle,bounds)
       }
     }
-    add({x,z,w,h,depth,front,style,angle,bounds,bays,span,seed,decor,lintel,tone})
     trim(face.x,lintel+.44,face.y,w+.36,.42,heritage?4.55:2.46,rim,angle,bounds)
     for(let j=0;j<=bays;j++){
       const col=xy(j*span-w/2,.43)
@@ -294,19 +310,8 @@ export function streetBlocks(scene,night,put,trim,shade,wet){
         const post=xy(w*(j-2)/4,.465)
         edges(post.x,(lintel+h)/2,post.y,.46,h-lintel,.68,0x583f32,angle,bounds)
       }
-    }else if(style===0){
-      for(let y=lintel+4.96;y<h-3;y+=9.6){
-        const bal=xy(0,.88)
-        edges(bal.x,y,bal.y,w*.9,.27,2.36,0xe1d8c6,angle,bounds)
-        const rail=xy(0,1.91)
-        edges(rail.x,y+.45,rail.y,w*.87,.72,.14,0x69797c,angle,bounds)
-      }
-    }else if(style===3){
-      for(const k of [-.45,.45]){
-        const col=xy(w*k,.45)
-        trim(col.x,(lintel+h)/2,col.y,1.23,h-lintel,.99,0xc7d2d4,angle,bounds)
-      }
     }
   }
+  poster.finish()
   roof.finish();sign.finish();edges.finish();board.finish()
 }

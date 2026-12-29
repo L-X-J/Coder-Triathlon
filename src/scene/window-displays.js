@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {bake,bar,box,drum,mesh,randomSource} from './shapes.js'
+import {bake,ball,bar,box,drum,mesh,randomSource} from './shapes.js'
 import {environment} from './materials.js'
 
 // Display goods live between the back wall and the outer glazing, so they
@@ -91,6 +91,44 @@ function lobby(){
   box(g,0xe0d4b8,-.73,1.264,.395,.271,.282,.088)
   return bake(g)
 }
+function outfit(){
+  const g=new T.Group()
+  for(const side of [-1,1]){
+    const x=side*.625,coat=side===1?0xb36946:0x395f61
+    const linen=0xdfd3b8
+    box(g,0x675948,x,.29,.37,1.13,.173,.57)
+    for(const sign of [-1,1]){
+      const u=x+sign*.148
+      bar(g,0x292e35,[u,.45,.41],[x+sign*.087,1.22,.35],.084,7)
+      box(g,0x302d2b,u,.422,.433,.139,.083,.245)
+      bar(g,coat,[x+sign*.218,1.78,.35],[x+sign*.328,1.27,.393],.076,7)
+    }
+    const jacket=drum(g,coat,x,1.48,.35,.263,.228,.632,11)
+    jacket.scale.z=.59
+    box(g,linen,x,1.47,.507,.017,.61,.021)
+    drum(g,linen,x,1.88,.35,.068,.091,.223,8)
+    ball(g,linen,x,2.029,.35,.109,.157,.115,10)
+  }
+  return bake(g)
+}
+function optician(){
+  const g=new T.Group()
+  for(let j=0;j<4;j++){
+    const y=.73+j*.327
+    box(g,0x927153,0,y,.342,2.56,.043,.36)
+    for(let i=0;i<5;i++){
+      const x=(i-2)*.468,col=[0x332e25,0x454241,0x673e29,0x393431][(i+j)%4]
+      box(g,0xd8cfb6,x,y+.076,.376,.242,.102,.155)
+      for(const sign of [-1,1]){
+        const frame=mesh(g,new T.TorusGeometry(.059,.009,4,10),col,x+sign*.074,y+.175,.405)
+        frame.scale.y=.77
+      }
+      box(g,col,x,y+.175,.405,.044,.013,.015)
+    }
+  }
+  return bake(g)
+}
+
 function glazing(data){
   const mat=new T.MeshLambertMaterial({transparent:true,depthWrite:false,color:0x34545a})
   mat.onBeforeCompile=shader=>{
@@ -108,14 +146,17 @@ function glazing(data){
 
 export function shopWindows(data,pool){
   const glass=pool(glazing(data),160,false)
-  const displays=[shelves(false),shelves(true),florist(),drapery(),diner(),lobby()].map(m=>pool(m,52,false))
-  const styles=[[0,3,0,2,0,2,3,3,0,0],[0,0,4,4,3,3,3,0,3,0],[0,0,2,4,3,1,1,0,4,3],[],[1,4,4,0,3,3,4,0,0,4]]
+  const displays=[shelves(false),shelves(true),florist(),drapery(),diner(),lobby(),outfit(),optician()].map(m=>pool(m,52,false))
+  const styles=[[0,3,0,2,0,2,3,3,0,0],[0,0,4,4,3,3,3,0,3,0],[7,0,2,4,6,1,1,0,4,3],[],[1,4,4,0,3,3,4,0,0,4]]
   return (b,u,id,distance)=>{
     for(const side of [-1,1]){
       const draw=displays[b.style===3?side<0?5:id%3===0?0:4:styles[b.style][id]]
       const at=u+side*.329*b.span
       glass(b,at,.24+b.lintel*.391,.745,b.span*.32,b.lintel*.682)
-      if(draw&&distance<55)draw(b,at,.24,.063,b.span*.1,b.lintel/4.38)
+      if(draw&&distance<55){
+        const scale=Math.min(b.lintel/4.38,1.19)
+        draw(b,at,.24,.063,Math.min(b.span*.1,scale*1.15),scale)
+      }
     }
   }
 }

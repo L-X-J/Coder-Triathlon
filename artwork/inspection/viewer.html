@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>杭州铁人三项 · 第三阶段实机对照</title>
+<style>
+:root{color-scheme:dark;--paper:#f1f1ec;--dim:#a1abae;--rule:#303638;--ink:#101314;--gold:#fbc65b;--gap:clamp(14px,2.4vw,46px)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--ink);color:var(--paper);font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+button,a,select{font:inherit;color:inherit;border:none;background:none;cursor:pointer;text-decoration:none;transition:color .16s,background-color .16s}
+button{padding:0}
+button:hover,a:hover{color:var(--gold)}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+svg{vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+header,nav,.toolbar,.actions,.caption,.brand,.fact,footer,.heading,.filmnav{display:flex;align-items:center}
+header{padding:0 var(--gap);gap:5vw;border-bottom:1px solid var(--rule);height:68px}
+.brand{gap:12px;font-size:20px;font-weight:680;letter-spacing:.06em;white-space:nowrap}
+.brand svg{color:var(--gold)}
+nav{gap:clamp(20px,2.7vw,46px);height:100%}
+nav button{position:relative;height:100%;font-weight:540;font-size:15px;color:var(--dim)}
+nav button[aria-pressed=true]{color:var(--paper)}
+nav button[aria-pressed=true]:after{content:"";position:absolute;inset:auto 0 -1px;height:2px;background:var(--gold)}
+.fact{margin-left:auto;color:var(--dim);gap:14px;font-size:13px}
+.fact span+span{border-left:1px solid var(--rule);padding-left:14px}
+main{padding:0 var(--gap);margin:0 auto;max-width:2320px}
+#compare{display:grid;grid-template-columns:minmax(0,1fr) clamp(216px,17vw,310px);gap:var(--gap);padding:24px 0 18px;align-items:stretch}
+.workspace{min-width:0}
+.toolbar{gap:15px;margin:0 0 16px;min-height:37px}
+h1,h2,p{margin:0}
+h1,h2{font-weight:610;line-height:1.35;letter-spacing:.015em;font-size:clamp(20px,1.6vw,28px)}
+#counter{white-space:nowrap;font:500 14px ui-monospace,monospace;color:var(--gold);letter-spacing:.05em}
+.actions{margin-left:auto;gap:8px}
+.actions button{height:36px;min-width:36px;border:1px solid #454b4e;border-radius:4px;display:grid;place-items:center}
+.actions button:hover,.filmnav button:hover{background:#23292a}
+.frame{width:100%;background:#080a0a;display:grid;place-items:center;position:relative}
+#slider{--split:42%;isolation:isolate;position:relative;overflow:hidden;cursor:ew-resize;user-select:none;touch-action:pan-y;width:min(100%,calc((100svh - 272px)*16/9));min-width:min(100%,580px);aspect-ratio:16/9}
+#slider:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#slider img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain;pointer-events:none}
+#prior{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#divider{position:absolute;top:0;bottom:0;background:#fff;width:2px;left:var(--split);transform:translateX(-1px);box-shadow:0 0 6px #0007}
+#divider span{position:absolute;top:50%;left:1px;transform:translate(-50%,-50%);width:42px;height:42px;background:#131715df;border-radius:50%;border:2px solid white;display:grid;place-items:center;color:white;transition:background-color .18s}
+#slider:hover #divider span,#slider:focus-visible #divider span{background:#27251f;color:var(--gold)}
+.tag{position:absolute;top:16px;font-weight:600;font-size:13px;border-radius:3px;padding:4px 10px;background:#0f1314d8;color:#fff;transition:opacity .1s}
+#lefttag{left:16px}
+#righttag{right:16px;color:var(--gold)}
+.frame:fullscreen,#frame.expanded{background:#080909;width:100%;height:100%;inset:0}
+#frame.expanded{position:fixed;z-index:10}
+.frame:fullscreen #slider,#frame.expanded #slider{width:min(100vw,calc(100svh * 16/9));min-width:0}
+#restore{position:absolute;right:16px;bottom:16px;color:white;background:#101314dd;padding:8px 15px;border-radius:4px}
+#loading{position:absolute;top:16px;left:50%;transform:translateX(-50%);background:#0e1213dc;padding:5px 12px;pointer-events:none}
+.caption{margin-top:16px;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.caption #place{color:var(--paper);font-size:14px;font-weight:580}
+#note{color:var(--dim);margin-top:6px;font-size:14px}
+.files{display:flex;gap:20px;font-size:13px;white-space:nowrap;align-items:center;flex-wrap:wrap}
+.files a{border-bottom:1px solid #777c7d;padding-bottom:2px}
+aside{position:relative;min-height:0;border-left:1px solid var(--rule)}
+#list{position:absolute;inset:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#444a4a transparent;padding-bottom:14px}
+#list h3{font-size:12px;color:var(--dim);font-weight:510;margin:20px 0 9px 18px;letter-spacing:.09em}
+#list h3:first-child{margin-top:6px}
+#list button{width:100%;text-align:left;line-height:1.4;padding:9px 12px 9px 18px;display:flex;align-items:baseline;gap:14px;border-left:2px solid transparent}
+#list button small{font:12px ui-monospace,monospace;opacity:.69}
+#list button:hover{background:#1a1f20}
+#list button[aria-current=true]{color:var(--gold);border-color:var(--gold);background:#292820}
+#pick{display:none}
+footer{flex-wrap:wrap;padding:15px 0 18px;border-top:1px solid var(--rule);color:var(--dim);font-size:12px;justify-content:space-between;gap:6px 18px}
+.heading{gap:24px;flex-wrap:wrap;justify-content:space-between;padding:26px 0 16px}
+.filmnav{gap:12px;flex-wrap:wrap}
+.filmnav button{padding:8px 12px;border:1px solid var(--rule);border-radius:4px}
+.filmnav button[aria-pressed=true]{color:var(--gold);border-color:#987a3e}
+video{width:100%;max-height:calc(100svh - 285px);aspect-ratio:16/9;display:block;background:#070909}
+#films,#data{padding-bottom:28px}
+#filmnote,#data p{color:var(--dim)}
+.scroll{overflow:auto;margin:20px 0}
+table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right}
+th{font-size:13px;color:var(--dim);font-weight:520}
+td,th{padding:10px 12px;border-bottom:1px solid var(--rule)}
+td:first-child,th:first-child{text-align:left;padding-left:2px}
+td:nth-child(5){color:var(--gold)}
+tbody tr:hover{background:#1a1f20}
+td a{text-decoration:underline;text-underline-offset:3px}
+#plot{margin:22px 0 18px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:15px 0 11px}
+#plot .toolbar{margin:0;flex-wrap:wrap;gap:10px}
+#plot select{color:var(--paper);font-weight:550;border:1px solid #494f50;border-radius:3px;padding:6px 9px}
+#plot .toolbar label{font-size:13px;color:var(--dim)}
+#plot .files{margin-left:auto}
+#plot .graph{position:relative;height:149px;margin:25px 0 0 63px}
+#bars{display:flex;gap:clamp(1px,.25vw,5px);align-items:flex-end;position:absolute;inset:0;border-bottom:1px solid var(--rule);border-top:1px solid var(--rule)}
+#bars button{flex:1;height:100%;position:relative}
+#bars button span{width:100%;background:#94adaa;display:block;position:absolute;bottom:0}
+#bars button:hover span,#bars button[aria-pressed=true] span{background:var(--gold)}
+#budget{border-top:1px dashed #fbc65bb0;position:absolute;left:0;right:0;pointer-events:none}
+#budget span,#scale{position:absolute;text-align:right;color:var(--gold);font-size:11px;left:-64px;width:55px;transform:translateY(-50%)}
+#scale{color:var(--dim)}
+#plot small{display:flex;justify-content:space-between;margin:6px 0 10px 63px;color:var(--dim)}
+#readout{font-size:13px;min-height:24px}
+#readout b{color:var(--gold);font-weight:550}
+tbody tr[aria-current=true]{background:#282820}
+tbody button{text-align:left}
+#sources{margin-top:24px;font-size:13px}
+#sources .files{margin:12px 0}
+@media(max-width:930px){
+  .fact,aside{display:none}
+  header{justify-content:space-between}
+  #compare{display:flex;flex-direction:column;gap:0}
+  #pick{display:block;width:100%;margin-top:18px;color:var(--paper);border:1px solid var(--rule);padding:10px;min-height:44px}
+  #slider{min-width:0;width:100%}
+  #note{min-height:44px}
+}
+@media(max-width:620px){
+  header{height:auto;display:block;padding-top:14px}
+  nav{height:48px;gap:26px}
+  nav button{font-size:14px}
+  #compare{padding:14px 0}
+  #frame{width:100vw;margin-left:calc(-1 * var(--gap))}
+  #frame:fullscreen,#frame.expanded{margin:0}
+  .toolbar{gap:8px;margin-bottom:12px}
+  .actions{gap:5px}
+  #counter{font-size:11px;letter-spacing:0}
+  h1,h2{font-size:18px}
+  .tag{font-size:11px;top:8px;padding:3px 7px}
+  #lefttag{left:8px}#righttag{right:8px}
+  .caption{gap:9px;margin-top:13px}
+  #note{font-size:13px;margin-top:12px}
+  #plot .files{margin-left:0}
+  #plot .toolbar{gap:8px}
+  #plot .toolbar select{max-width:100%;font-size:13px}
+  #readout{min-height:44px}
+  .heading{gap:12px}
+  .filmnav{gap:6px}
+  .filmnav button{padding:6px;font-size:12px}
+  video{max-height:none}
+  .files{gap:14px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<header>
+  <div class="brand">
+    <svg width="34" height="27" viewBox="0 0 36 28" aria-hidden="true"><path d="M2 20h3q13-16 26 0h3M8 24q10-14 20 0M13 15V6m-4 4 4-2 4 2m-8 3 4-2 4 2m-6-6 2-2 2 2m-2-2V2M21 9h10m-6-3h8"/></svg>
+    杭州铁人三项
+  </div>
+  <nav aria-label="内容"><button data-section="compare" aria-pressed="true">实机对照</button><button data-section="films" aria-pressed="false">驾驶录像</button><button data-section="data" aria-pressed="false">性能记录</button></nav>
+  <div class="fact"><span>第三阶段</span><span>WebGL 2 · M2 Max</span></div>
+</header>
+<main>
+<section id="compare">
+  <div class="workspace">
+    <div class="toolbar">
+      <span id="counter"></span><h1 id="title" aria-live="polite"></h1>
+      <div class="actions">
+        <button id="prev" title="上一组" aria-label="上一组"><svg width="18" height="18" viewBox="0 0 20 20"><path d="m12.5 4-6 6 6 6"/></svg></button>
+        <button id="next" title="下一组" aria-label="下一组"><svg width="18" height="18" viewBox="0 0 20 20"><path d="m7.5 4 6 6-6 6"/></svg></button>
+        <button id="full" title="全屏" aria-label="全屏"><svg width="18" height="18" viewBox="0 0 20 20"><path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5"/></svg></button>
+      </div>
+    </div>
+    <div id="frame" class="frame">
+      <div id="slider" tabindex="0" role="slider" aria-label="左侧重构前画面占比" aria-valuemin="0" aria-valuemax="100" aria-valuenow="42">
+        <img id="current" draggable="false" alt=""><img id="prior" draggable="false" alt="">
+        <div id="lefttag" class="tag">重构前</div><div id="righttag" class="tag">第三阶段</div>
+        <div id="divider"><span><svg width="25" height="20" viewBox="0 0 25 20"><path d="m8 5-5 5 5 5m9-10 5 5-5 5"/></svg></span></div>
+      </div>
+      <div id="loading" role="status">正在读取原图</div>
+      <button id="restore" hidden>退出全屏</button>
+    </div>
+    <div class="caption"><p id="place"></p><div class="files"><a id="original" target="_blank" rel="noopener">重构前原图 ↗</a><a id="latest" target="_blank" rel="noopener">第三阶段原图 ↗</a></div></div>
+    <p id="note"></p>
+    <select id="pick" aria-label="选择镜头"></select>
+  </div>
+  <aside aria-label="镜头目录"><div id="list"></div></aside>
+</section>
+<section id="films" hidden>
+  <div class="heading"><h2>连续驾驶</h2><div class="filmnav"></div></div>
+  <video controls playsinline preload="metadata"></video>
+  <div class="caption"><p id="filmnote"></p><div class="files"><a id="openfilm">打开 MP4 ↗</a><a id="record" target="_blank" rel="noopener">录制参数 ↗</a></div></div>
+</section>
+<section id="data" hidden>
+  <div class="heading"><h2>实机帧时间</h2><div class="files"><a href="performance.csv" download>下载 CSV</a><a href="performance.md">完整报告</a></div></div>
+  <p>Chrome 无头模式 · ANGLE Metal · 每组 61 秒 · DPR 1。内部尺寸取 WebGL 绘图缓冲区。选择场景查看逐秒变化。金色虚线为 60 FPS 的单帧预算。</p>
+  <div id="plot">
+    <div class="toolbar">
+      <select id="run" aria-label="测试场景"></select>
+      <select id="metric" aria-label="按秒统计的指标"><option>最长帧时间</option><option>GPU 平均耗时</option><option>CPU 平均耗时</option></select>
+      <div class="files"><a id="raw" target="_blank" rel="noopener">逐帧记录 ↗</a><a id="sample" target="_blank" rel="noopener">结束画面 ↗</a></div>
+    </div>
+    <div class="graph">
+      <div id="bars" role="group" aria-label="每秒耗时柱状图"></div>
+      <span id="scale"></span><div id="budget"><span>16.67</span></div>
+    </div>
+    <small><span>0 秒</span><span>15</span><span>30</span><span>45</span><span>61 秒</span></small>
+    <p id="readout" aria-live="polite"></p>
+  </div>
+  <div class="scroll"><table><thead><tr><th>场景</th><th>画质</th><th>模式</th><th>内部尺寸</th><th>平均 FPS</th><th>1% Low</th><th>P95 毫秒</th><th>P99 毫秒</th><th>GPU 均值</th><th>GPU P95</th><th>行驶米数</th></tr></thead><tbody></tbody></table></div>
+  <p>GPU 为异步计时器测得的整帧渲染耗时，单位为毫秒。平均 FPS 反映浏览器提交节奏，无法证明每帧都能在 16.67 毫秒内显示。观景时车辆暂停。</p>
+  <details id="sources"><summary>渲染说明与素材来源</summary><div class="files"><a href="rendering.md">渲染与架构</a><a href="architecture.md">地标取材</a><a href="assets.md">授权清单</a><a href="sources/phase3-files.csv" download>素材文件索引</a><a href="sources/phase3-tevy.csv" download>模型原件索引</a><a href="capture.json" target="_blank" rel="noopener">拍摄参数</a></div></details>
+</section>
+<footer><span id="hint">拖动分界线查看两版 · 方向键切换镜头 · 聚焦分界线后用方向键微调</span><a href="sources/map-data.txt">地图 © OpenStreetMap 贡献者 · ODbL 1.0</a></footer>
+</main>
+<script>
+const scenes=/* SCENES */,runs=/* RUNS */,films=/* FILMS */
+const $=s=>document.querySelector(s)
+const tabs=[...document.querySelectorAll('nav button')]
+const slider=$('#slider'),frame=$('#frame'),video=$('video')
+let at=0,split=42,active=0
+const groups={0:'光线与天气',4:'车身与驾驶舱',9:'城市街区',14:'西湖与钱江',19:'路口车流'}
+const controls=scenes.map((s,i)=>{
+  if(groups[i]){
+    const section=document.createElement('h3')
+    section.textContent=groups[i]
+    $('#list').append(section)
+  }
+  const btn=document.createElement('button'),num=document.createElement('small')
+  num.textContent=s.id
+  btn.append(num,s.name)
+  btn.onclick=()=>select(i)
+  $('#list').append(btn)
+  $('#pick').add(new Option(s.id+'　'+s.name,i))
+  return btn
+})
+function move(v){
+  split=Math.max(0,Math.min(100,v))
+  slider.style.setProperty('--split',split+'%')
+  slider.setAttribute('aria-valuenow',Math.round(split))
+  $('#lefttag').style.opacity=split<13?0:1
+  $('#righttag').style.opacity=split>87?0:1
+}
+function drag(e){
+  const r=slider.getBoundingClientRect()
+  move(100*(e.clientX-r.left)/r.width)
+}
+slider.onpointerdown=e=>{slider.setPointerCapture(e.pointerId);drag(e)}
+slider.onpointermove=e=>{if(slider.hasPointerCapture(e.pointerId))drag(e)}
+slider.ondblclick=()=>move(50)
+function select(i){
+  at=(i+scenes.length)%scenes.length
+  const s=scenes[at]
+  controls.forEach((b,j)=>b.setAttribute('aria-current',at===j))
+  controls[at].scrollIntoView({block:'nearest'})
+  $('#pick').value=at
+  $('#counter').textContent=s.id+' / '+scenes.length
+  $('#title').textContent=s.name
+  $('#place').textContent=[s.spot,s.clock,s.weather,'极致 · 3840 × 2160'].join('　')
+  $('#note').textContent=s.note
+  const before='before/'+s.id+'.png',after='after/'+s.id+'.png'
+  $('#original').href=before;$('#latest').href=after
+  const a=$('#prior'),b=$('#current')
+  a.alt=s.name+'，重构前';b.alt=s.name+'，第三阶段'
+  const ticket=++active
+  $('#loading').textContent='正在读取原图';$('#loading').hidden=false
+  slider.style.visibility='hidden'
+  a.src=before;b.src=after
+  Promise.all([a.decode(),b.decode()]).then(()=>{
+    if(ticket!==active)return
+    slider.style.visibility='';$('#loading').hidden=true
+  }).catch(()=>{if(ticket===active)$('#loading').textContent='无法读取原图，请检查同目录下的 before 和 after 文件夹'})
+}
+$('#prev').onclick=()=>select(at-1)
+$('#next').onclick=()=>select(at+1)
+$('#pick').onchange=e=>select(Number(e.target.value))
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&frame.classList.contains('expanded'))restore()
+  if($('#compare').hidden||e.target.tagName==='SELECT'||e.metaKey||e.ctrlKey||e.altKey)return
+  if(e.target===slider&&['Home','End'].includes(e.key)){move(e.key==='Home'?0:100);e.preventDefault();return}
+  if(!['ArrowLeft','ArrowRight'].includes(e.key))return
+  const k=e.key==='ArrowRight'?1:-1
+  if(e.target===slider)move(split+k*(e.shiftKey?10:2))
+  else select(at+k)
+  e.preventDefault()
+})
+function restore(){
+  if(document.fullscreenElement)document.exitFullscreen()
+  frame.classList.remove('expanded')
+  $('#restore').hidden=true
+}
+$('#full').onclick=async()=>{
+  $('#restore').hidden=false
+  try{await frame.requestFullscreen()}catch{frame.classList.add('expanded')}
+}
+$('#restore').onclick=restore
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)restore()})
+function playFilm(i){
+  const f=films[i],src='videos/'+f.key
+  video.src=src+'.mp4'
+  $('#openfilm').href=video.src
+  $('#record').href=src+'.json'
+  $('#filmnote').textContent='极致 · 1920 × 1080 · '+f.seconds+' 秒 · '+(f.cockpit?'第 '+f.cockpit+' 秒切入驾驶舱':'全程跟车视角')
+  document.querySelectorAll('.filmnav button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
+}
+films.forEach((f,i)=>{
+  const b=document.createElement('button')
+  b.textContent=f.title;b.onclick=()=>playFilm(i)
+  $('.filmnav').append(b)
+})
+tabs.forEach(tab=>tab.onclick=()=>{
+  video.pause()
+  const page=tab.dataset.section
+  tabs.forEach(btn=>{
+    const on=tab===btn
+    btn.setAttribute('aria-pressed',on);$('#'+btn.dataset.section).hidden=!on
+  })
+  if(page==='films'&&!video.src&&films.length)playFilm(0)
+  $('#hint').style.visibility=page==='compare'?'visible':'hidden'
+})
+const scenario=$('#run'),metric=$('#metric'),bars=$('#bars')
+function showRun(index){
+  const r=runs[index],k=metric.selectedIndex
+  scenario.selectedIndex=index
+  document.querySelectorAll('tbody tr').forEach((tr,i)=>tr.setAttribute('aria-current',i===index))
+  $('#raw').href=r.file
+  $('#sample').href=r.file.replace('.json','.jpg')
+  const peak=Math.max(...r.profile.map(row=>row[k]||0))
+  const max=Math.max(22,Math.ceil(peak/5)*5)
+  $('#budget').style.bottom=100*16.66667/max+'%'
+  $('#scale').textContent=max+' ms'
+  bars.replaceChildren()
+  function inspect(i){
+    const [dt,gpu,cpu,speed]=r.profile[i]
+    const ms=t=>t==null?'无采样':t.toFixed(2)+' ms'
+    $('#readout').innerHTML='<b>'+i+'–'+(i+1)+' 秒</b>　最长帧 '+ms(dt)+'　GPU '+ms(gpu)+'　CPU '+ms(cpu)+
+      (r.route==='tour'||speed==null?'':'　车速 '+speed.toFixed(1)+' km/h')
+    for(const b of bars.children)b.setAttribute('aria-pressed',b===bars.children[i])
+  }
+  r.profile.forEach((row,i)=>{
+    const b=document.createElement('button')
+    const bar=document.createElement('span')
+    bar.style.height=(row[k]||0)*100/max+'%'
+    b.setAttribute('aria-label','第 '+(i+1)+' 秒，'+(row[k]??'无采样')+' 毫秒')
+    b.append(bar)
+    b.onpointerenter=b.onfocus=b.onclick=()=>inspect(i)
+    bars.append(b)
+  })
+  inspect(Math.max(0,r.profile.findIndex(row=>row[k]===peak)))
+}
+runs.forEach((r,i)=>{
+  const row=$('tbody').insertRow()
+  const a=document.createElement('button')
+  a.textContent=r.label
+  a.onclick=()=>{showRun(i);$('#plot').scrollIntoView({block:'nearest'})}
+  row.insertCell().append(a)
+  scenario.add(new Option([r.label,r.quality,r.h+'p',r.mode].join(' · '),i))
+  for(const val of [r.quality,r.mode,r.sizes,r.fps,r.low,r.p95,r.p99,r.gpu,r.gpu95,r.travel])row.insertCell().textContent=val
+})
+scenario.onchange=metric.onchange=()=>showRun(scenario.selectedIndex)
+if(runs.length)showRun(Math.max(0,runs.findIndex(r=>r.group==='perf'&&r.route==='day'&&r.q===2&&r.mode==='固定')))
+for(const [id,label] of Object.entries({'street-materials':'路面与环境光',architecture:'建筑',gardens:'高程与植被','plane-tree':'法桐','transit-assets':'公交与内饰','vehicle-assets':'乘用车',pedestrians:'行人','street-props':'街头设施','map-data':'地理数据','Three-LICENSE':'Three.js'})){
+  const a=document.createElement('a')
+  a.textContent=label;a.href='sources/'+id+'.txt'
+  $('#sources .files').append(a)
+}
+select(0)
+</script>
+</html>

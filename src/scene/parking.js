@@ -19,6 +19,50 @@ export function parking(scene,wet){
   if(!cars.length)return
   const pavement=batch(scene,unitBox,new T.MeshStandardMaterial({roughness:.91}),255,340)
   const contact=batch(scene,new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),contactShadow(.93),193,200)
+  // Recess service bays behind the through pavement. Keep the full bus,
+  // including both mirrors, outside every playable lane and entrance.
+  if(data.garage?.transit){
+    data.busStops=new Map()
+    const parked=(name,paint)=>{
+      const car=trafficCar(data,name,paint)
+      return batch(scene,car.geometry,car.material,200,186,true)
+    }
+    const bus=parked('city-bus',0x147974),van=parked('delivery-van',0xe2e3dc)
+    function bay(e,t,side,isBus){
+      const w=isBus?14:7.6,d=3.84,yaw=-Math.atan2(e.dy,e.dx)
+      const {x,y:z}=along(e,t,side*18.1)
+      if(lot(x,z,w,d,e.dx,e.dy,true))return false
+      for(const offset of [-w*.5,0,w*.5]){
+        const p=along(e,t+offset,side*18.1)
+        if(wet(p.x,p.y))return false
+      }
+      lot(x,z,w,d,e.dx,e.dy)
+      pavement(x,-.76,z,w,2,d,0x777a77,yaw)
+      for(const s of [-1,1]){
+        const p=along(e,t+s*(w*.5-.28),side*18.1)
+        pavement(p.x,.246,p.y,.102,.009,3.28,0xd6cfba,yaw)
+      }
+      if(isBus)data.busStops.set(e.id,[{u:t,side}])
+      const draw=isBus?bus:van,k=isBus?7:3
+      const a=yaw+(side<0?Math.PI:0)
+      draw(x,.24,z,k,k,k,0xffffff,a,[x,z,w,d,isBus?3.5:2.9,a])
+      contact(x,.256,z,w*1.12,1,d*1.12,0xffffff,yaw)
+      return true
+    }
+    const yanan=roads[391]
+    bay(yanan,171,1,true)
+    bay(yanan,88,1,false)
+    bay(yanan,312,-1,false)
+    for(const e of roads){
+      if(e===yanan||e.length<180||/桥|立交|隧道|白堤|苏堤/.test(e.name))continue
+      const trunk=/延安路|庆春路|凤起路|平海路|解放路|文三路|体育场路|江南大道|市心路|钱江路/.test(e.name)
+      if(!trunk&&e.id%4!==1)continue
+      for(let t=65;t<e.length-48;t+=29){
+        if(bay(e,t,e.id%2?1:-1,trunk&&e.id%3!==2))break
+      }
+    }
+    bus.finish();van.finish()
+  }
   const random=randomSource(592)
   for(const e of roads){
     if(e.length<120||/立交|大桥|隧道/.test(e.name))continue

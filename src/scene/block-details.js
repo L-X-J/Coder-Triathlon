@@ -114,6 +114,8 @@ export function blockDetails(scene){
       vertexColors:true,roughness:.61,metalness:.16
     }):model.material
     const m=new T.InstancedMesh(geo,clearSight(mat,data.sightLine),max)
+    // Compile the coloured variant even if this block has no visible instances.
+    if(painted)m.setColorAt(0,tint.set(0xffffff))
     if(!casts)m.layers.set(1)
     m.castShadow=casts;m.receiveShadow=true
     m.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -138,6 +140,11 @@ export function blockDetails(scene){
   const paper=pool(lantern(data.night),80)
   const fittings=pool(new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.56,metalness:.29})),980,true,true)
   const pipe=pool(new T.Mesh(new T.CylinderGeometry(.068,.068,1,8),new T.MeshStandardMaterial({roughness:.42,metalness:.48})),96)
+  const modules={}
+  for(const m of data.architecture||[]){
+    const slots={balcony:38,grille:26,mullions:21,tank:13,air:30}
+    modules[m.name]=pool(m,slots[m.name],true,true)
+  }
   const props={}
   for(const m of data.streetProps||[]){
     const key=m.userData.prop
@@ -149,8 +156,8 @@ export function blockDetails(scene){
   }
   function dress(b,distance,quality){
     const {x,z,s,c,depth,w,h,bays,span,seed,lintel,style,front,tone,decor}=b
-    const heritage=style===1||style===4,working=style===3
-    for(let j=0;j<bays;j++){
+    const heritage=style===1||style===4,working=style===3||b.podium
+    if(b.shops)for(let j=0;j<bays;j++){
       const u=(j+.5)*span-w*.5,id=(seed+j*3)%10
       const v=depth*.5+1.87
       lights.push({x:x+u*c+s*v,y:lintel*.68,z:z-u*s+c*v,color:working?0xcceaff:id%3?0xffc680:0xffeac8})
@@ -162,7 +169,7 @@ export function blockDetails(scene){
     }
     // Keep bicycles on the hardstanding, clear of the raised planters and
     // the accessible route along the kerb. Each bike projects about 0.95 m.
-    if(distance<(quality===0?31:78)){
+    if(b.shops&&distance<(quality===0?31:78)){
       if(front>18.48&&(decor%2===0||w>25)){
         for(let j=0;j<2+decor%4;j++)place('cycle',b,j*.91-w*.41,.255,front-16.62,1,1,1,1.08+j*.071)
       }
@@ -170,10 +177,36 @@ export function blockDetails(scene){
       if(front>16.5&&decor%3!==1)place('hydrant',b,w*.5-.4,.24,1.23)
     }
     if(!quality)return
+    if(b.podium){
+      const mall=b.kind==='arcade'||b.kind==='gallery'
+      if(b.kind==='depot')return
+      if(mall){
+        const roof=Math.min(h-1.1,lintel+.66+(b.kind==='arcade'?7.9:5.15))
+        const capped=h-roof>2.8
+        modules.air?.(b,0,capped?h+.51:roof+.445,-depth*.54)
+      }else{
+        const tower=b.kind==='tower',hotel=b.kind==='hotel'
+        const span=tower?.71:hotel?.49:b.kind==='office'?.79:.88
+        const at=(b.k%2?1:-1)*w*(1-span)*.37
+        modules.air?.(b,at,h+.48,-depth*.5)
+        if((tower||b.kind==='office')&&distance<68){
+          const lower=Math.min(h*.44,lintel+6.26)
+          const count=Math.max(1,Math.round(w*span/12))
+          const tw=w*span/count
+          for(let y=lower+.42;y<h-10;y+=16){
+            for(let n=0;n<count;n++)modules.mullions?.(b,at+tw*(n+.5-count*.5),y,-depth*.1805+.11,
+              tw/12,Math.min(1,(h-y)/16))
+          }
+        }
+      }
+      return
+    }
     if(!heritage){
-      const top=h+.978
-      if(h>36)plant(b,0,h+3.899,-depth*.5)
-      else{
+      const top=h+.91
+      if(b.housing&&modules.tank){
+        modules.tank(b,w*.29,top,-depth*.34,.73,.73,.73)
+        modules.air?.(b,-w*.21,top,-depth*.71)
+      }else{
         plant(b,w*.21,top,-depth*.7)
         fittings(b,-w*.19,top+.986,-depth*.42,5.3,2.04,3.6,0,0x818180)
         fittings(b,-w*.19,top+2,-depth*.42,5.61,.214,3.92,0,0x464e50)
@@ -195,24 +228,41 @@ export function blockDetails(scene){
     // with different profiles for curtain walls and masonry openings.
     const across=Math.max(1,Math.floor(w/3.3)),high=Math.floor(h/3.4)
     const pitch=w/across,rise=h/high
-    const seedX=Math.fround(Math.fround(x)*Math.fround(.304))
-    const value=seedX-Math.floor(seedX)
-    const curtain=h>=34&&value>.24||value>.66
+    const curtain=tint.set(tone).b-tint.r>.048
     const levels=Math.min(high,[0,3,6,12][quality])
+    const roomPairs=Math.floor(across/2)
     for(let i=1;i<levels;i++){
       const at=rise*i
       if(at>lintel+.5)fittings(b,0,at,.115,w+.02,.149,.289,0,heritage?0x55382d:tone)
       for(let j=0;j<across;j++){
         const u=(j+.5)*pitch-w*.5
         if(at+rise*.14<lintel+.55)continue
+        if(b.housing&&quality>=1&&distance<87&&modules.grille&&modules.balcony){
+          const pair=Math.floor(j*.5)
+          const offset=(pair+.5)*2*pitch-w*.5
+          if(pair<roomPairs&&Math.abs(offset-(b.k%2?1:-1)*w*.196)>pitch+1.77){
+            const type=(pair+seed)%3
+            const balcony=(type===0||type===2&&b.kind==='flats')&&(i+seed+pair)%4!==1
+            const bars=!balcony&&b.kind!=='flats'&&((pair+i*3+seed)%4===0||i===2&&pair%2)
+            if(balcony||bars){
+              if(j%2===0){
+                const f=balcony?modules.balcony:modules.grille
+                const tone=[0xe8dacc,0xb3b9bb,0xffdfb7,0xc6d2df][(i+pair+seed)%4]
+                f(b,offset,at,.185,pitch/3,rise/3,.96,0,tone)
+              }
+              continue
+            }
+          }
+        }
+        if(heritage){
+          fittings(b,u,at+rise*.48,.169,.088,rise*.734,.153,0,0x563a2e)
+          for(const side of [-1,1])fittings(b,u+side*pitch*.253,at+rise*.48,.14,.073,rise*.734,.147,0,0x513427)
+          continue
+        }
         if(curtain)fin(b,u,at,.022,pitch,rise)
         else sash(b,u,at,.013,pitch,rise)
         if(!working&&!heritage&&!curtain&&i>=2&&(i*7+j+seed)%4===0&&distance<85)ac(b,u+pitch*.28,at,.205)
       }
-    }
-    if(style===0)for(let y=lintel+4.96;y<h-3;y+=9.6){
-      fittings(b,0,y+1.11,1.94,w*.87,.056,.055,0,0x455359)
-      for(let j=0;j<=across;j++)fittings(b,(j/across-.5)*w*.87,y+.575,1.94,.057,1.07,.055,0,0x576068)
     }
   }
   let previous=''

@@ -6,7 +6,9 @@ import {foliage,treeCrown,treeTrunk} from './foliage.js'
 import {person} from './actors.js'
 import {finishStop,shopStyle,nameplate} from './stops.js'
 import {parking} from './parking.js'
+import {sidewalk} from './sidewalk.js'
 import {curbside} from './curbside.js'
+import {skylineTower} from './architecture.js'
 import {facade} from './facade.js'
 import {streetBlocks} from './frontages.js'
 import {parks,hills,shadePlane,shadowMaterial} from './parks.js'
@@ -49,7 +51,11 @@ function wetMap(scene){
   return (x,z)=>values[(Math.floor(x/10)+Math.floor((z+1700)/10)*1450)*4+3]>100
 }
 function towers(scene,night,wet){
-  const put=batch(scene,unitBox,facade(scene),670,1550,true)
+  const buildings=batch(scene,unitBox,facade(scene),670,1550,true)
+  function put(...args){
+    scene.userData.wall?.(...args)
+    buildings(...args)
+  }
   const trim=batch(scene,unitBox,lambert,470,740,true)
   const shade=batch(scene,new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),shadowMaterial,400,660)
   const tint=[0xffdaad,0xefe5c8,0xd69f82,0xc4d0d5,0xf3debf,0xbcd0d1,0xf9f1d9]
@@ -62,10 +68,13 @@ function towers(scene,night,wet){
     let height=old?Math.min(26,h||12+rng()*15):h?clamp(h,8,166):cbd?38+110*rng():14+49*rng()
     const plaza=Math.min(...sights.map((p,i)=>Math.hypot(x-p.site.x,z-p.site.y)-safety[i]))
     height=Math.min(height,20+Math.max(plaza,0)*.38)
+    // Keep the south shore below the crown line of the Leifeng woodland.
+    if(x>3930&&x<4580&&z>8000&&z<8540)height=Math.min(height,6.7)
     const color=cbd?pick([0xa6becd,0x81b8cf,0x82a2b5,0x80babc]):pick(tint)
     const bounds=[x,z,w,d,height+1,angle]
     const cast=Math.min(22,height*.55)
     shade(x+cast*.62,.268,z-cast*.3,w*1.08,1,d*1.1,0xffffff,angle)
+    if(!scene.userData.software&&skylineTower(put,trim,{x,z,w,d,angle,height,color,bounds,cbd,old,plaza,scene}))return
     put(x,height/2-.78,z,w,height+1.56,d,color,angle,bounds)
     trim(x,height+.45,z,w+1,1,d+1,old?0x40546a:0xc4c2b7,angle,bounds)
     if(height>30){
@@ -98,12 +107,12 @@ function towers(scene,night,wet){
       tower(x,y,32+rng()*16,32,-Math.atan2(e.dy,e.dx),0)
     }
   }
-  put.finish();trim.finish();shade.finish()
+  buildings.finish();trim.finish();shade.finish()
 }
 function landscape(scene,wet){
   const turf=surface(scene,'grass')
   turf.color.set(grass)
-  const field=box(scene,turf,6700,-5,5700,60000,7,60000)
+  const field=mesh(scene,new T.PlaneGeometry(28000,28000,96,96).rotateX(-Math.PI/2),turf,6700,-1.5,5700)
   field.receiveShadow=true
   field.layers.set(1)
   const mat=surface(scene,'water')
@@ -121,12 +130,13 @@ function stopSide(p,e){
 }
 function streets(scene,wet){
   const ground=surface(scene,'road'),grow=randomSource(771)
-  const doorways=new Map()
+  const doorways=scene.userData.gates||new Map()
   for(const p of places)if(p.kind!=='sight'){
     const e=nearest(p)
     if(!doorways.has(e.id))doorways.set(e.id,[])
     doorways.get(e.id).push({u:offset(p,e),side:stopSide(p,e)})
   }
+  sidewalk(scene,doorways,wet)
   const put=batch(scene,unitBox,ground),disk=batch(scene,disks,ground)
   const shade=batch(scene,shadePlane,shadowMaterial,365,420)
   const leaves=batch(scene,treeCrown(scene.userData.software),foliage(scene),390,620,true)
@@ -139,11 +149,13 @@ function streets(scene,wet){
   const lamps=batch(scene,unitBox,lambert,380,530,true)
   for(const n of nodes){
     disk(n.x,-.22,n.y,15.9,.35,15.9,sand)
-    disk(n.x,.095,n.y,roadHalf,.06,roadHalf,roadColor)
+    disk(n.x,.0904,n.y,roadHalf,.06,roadHalf,roadColor)
   }
   for(const e of roads){
     const mid=along(e,e.length/2),a=-Math.atan2(e.dy,e.dx)
     const entrances=doorways.get(e.id)||[]
+    const reserved=(t,side,pad)=>scene.userData.pavementEvents?.get(e.id)?.some(v=>
+      v.side===side&&Math.abs(v.u-t)<pad+(v.type==='bus'?3.3:v.type==='works'?2.5:1.1))
     const inDoorway=(t,side)=>entrances.some(p=>side===p.side&&Math.abs(p.u-t)<9)
     put(mid.x,-.41,mid.y,e.length,.73,32,sand,a)
     put(mid.x,.045,mid.y,e.length,.15,roadHalf*2,roadColor,a)
@@ -152,9 +164,9 @@ function streets(scene,wet){
         const p=along(e,e.length/2,off*side)
         put(p.x,y,p.y,e.length-2*pad,h,width,color,a)
       }
-      line(bikeCentre,2.94,.124,.025,0x39544b)
-      line(shoulder,.15,.143,.03,0xdeddd4)
-      line(.18,.14,.143,.03,0xf1b54a)
+      line(bikeCentre,2.94,.121,.002,0x364d45)
+      line(shoulder,.15,.1235,.003,0xdeddd4)
+      line(.18,.14,.1235,.003,0xf1b54a)
       const trim=Math.max(e.holdA,e.holdB)-6
       line(13.08,5.85,.087,.31,sand,trim)
       line(10.24,.18,.177,.19,0xaea899,trim)
@@ -172,7 +184,11 @@ function streets(scene,wet){
           shade(x,.279,y,r,1,r*.83,0xffffff,.36)
           const green=pick([0x699248,0x538041,0x9ea943,0x728239,0x638940,0x7fa546])
           trunks(x,h*.32,y,.224,h*.64,.224,bark?0xc7c4bc:0x635546,a+t,tree)
-          poles(x,.254,y,1.5,.052,1.5,0x665b46,a)
+          poles(x,.241,y,1.52,.014,1.52,0x51412c,a)
+          for(const end of [-1,1]){
+            const b=along(e,t+end*.742,side*11.55)
+            poles(b.x,.251,b.y,.04,.025,1.52,0x756f61,a)
+          }
           leaves(x,h*.83,y,r*.94,h*.358,r,green,a+t,tree)
           for(let i=0;i<(scene.userData.software?2:4);i++){
             const theta=i*2.4+t,radius=r*(.57+grow()*.35)
@@ -180,7 +196,7 @@ function streets(scene,wet){
             leaves(x+radius*Math.cos(theta),centre,y+radius*Math.sin(theta),
               width,h*(.16+grow()*.122),width*.88,i===1?0x90a445:green,a+theta,tree)
           }
-          if(e.id%4!==0){
+          if(e.id%4!==0&&!reserved(t,side,3.2)){
             const q=along(e,t,side*14.95)
             poles(q.x,.41,q.y,6.04,.35,1.04,0x747265,a)
             leaves(q.x,.83,q.y,4.45,.67,.89,0x58712d,a)
@@ -198,7 +214,7 @@ function streets(scene,wet){
       const scenic=mid.x<5950&&mid.y>5200&&mid.y<9700
       if(scenic||e.id%4===1)for(let t=31;t<e.length-20;t+=62){
         const loc=along(e,t,side*14)
-        if(wet(loc.x,loc.y)||inDoorway(t,side))continue
+        if(wet(loc.x,loc.y)||inDoorway(t,side)||reserved(t,side,2.9))continue
         const add=(u,off,h,w,d,y,color)=>{
           const p=along(e,t+u,side*off)
           poles(p.x,y,p.y,w,h,d,color,a)
@@ -226,16 +242,16 @@ function streets(scene,wet){
     }
     for(const dir of [-1,1]){
       const n=incoming(e,dir),junction=n.edges.length>=3
-      const stripe=(gap,side,len,w,c=0xebe9df,turn=0,z=.15)=>{
+      const stripe=(gap,side,len,w,c=0xebe9df,turn=0,z=.122)=>{
         const p=pointAt(e,dir,e.length-gap,side)
-        put(p.x,z,p.y,len,.028,w,c,a-turn)
+        put(p.x,z,p.y,len,.0025,w,c,a-turn)
       }
       const stop=stopLine(n,e),solid=junction?solidStart(e,n):11
       for(let d=solid+3;d<e.length-12;d+=10)stripe(d,divider,Math.min(4,(e.length-11-d)*2),.16)
       if(!junction)continue
       stripe((stop+solid)/2,divider,solid-stop,.17)
-      for(let i=-9.5;i<=9.5;i+=1)stripe(stop-3.2,i,3.55,.48,0xdcdcd4,0,.158)
-      stripe(stop,5.13,.42,9.95,0xf6f3e1,0,.158)
+      for(let i=-9.5;i<=9.5;i+=1)stripe(stop-3.2,i,3.55,.48,0xdcdcd4,0,.124)
+      stripe(stop,5.13,.42,9.95,0xf6f3e1,0,.124)
       for(let lane=0;lane<2;lane++){
         const d=stop+8,l=lanes[lane],k=lane===1?1:-1
         stripe(d,l,4.32,.23)

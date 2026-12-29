@@ -1,10 +1,58 @@
 import * as T from 'three'
+import {cachePars,irradianceTransfer} from './irradiance.js'
+import {streetLampRange} from './lighting.js'
 import {tiers} from './quality.js'
 
 // A pair of nested, world-aligned orthographic maps. Blend by the projected
 // footprint, so a rear-view probe or a mirror can use the SAME shadows. The
 // second light only holds depth, never an extra copy of the sun's energy.
-const lights=T.ShaderChunk.lights_fragment_begin
+// The orthographic sun stores depth over 1399 m. Average nearby blockers
+// and convert their separation to a filter radius in shadow texels.
+const penumbra=`
+  #include <shadowmap_pars_fragment>
+  uniform float streetTier,shadowWidth;
+  #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+    float streetShadow(sampler2D field, DirectionalLightShadow params, vec4 projected){
+      vec3 uv=projected.xyz/projected.w;
+      uv.z+=params.shadowBias;
+      vec2 texel=1./params.shadowMapSize;
+      float delta=0.,count=0.;
+      vec2 d=vec2(1.,0.);
+      for(int i=0;i<6;i++){
+        float gap=uv.z-unpackRGBAToDepth(texture2D(field,uv.xy+texel*d*(i==0?0.:2.15)));
+        if(gap>.000018){delta+=gap;count+=1.;}
+        d=mat2(.309,.951,-.951,.309)*d;
+      }
+      float separation=1399.*delta/max(1.,count);
+      float radius=clamp(.82+separation*.0068*params.shadowMapSize.x/shadowWidth,.82,streetTier>2.?8.:4.3);
+      if(radius<1.2){
+        return getShadow(field,params.shadowMapSize,params.shadowIntensity,params.shadowBias,1.,projected);
+      }
+      float visibility=0.;
+      int taps=streetTier>2.?16:10;
+      d=vec2(.6,.8);
+      for(int j=0;j<16;j++){
+        if(j>=taps)break;
+        vec2 off=d*sqrt((float(j)+.5)/float(taps))*radius;
+        float bias=max(0.,length(off)-1.)*shadowWidth*texel.x*.00056;
+        visibility+=texture2DCompare(field,uv.xy+off*texel,uv.z-bias);
+        d=mat2(-.73737,.67549,-.67549,-.73737)*d;
+      }
+      return mix(1.,visibility/float(taps),params.shadowIntensity);
+    }
+  #endif
+`
+// The street lantern has a shield above the diffuser. A spherical light
+// leaking into the canopy at bulb height turned individual leaves white.
+// Shop and vehicle lights use shorter ranges and keep their own falloff.
+const pointInfo='getPointLightInfo( pointLight, geometryPosition, directLight );'
+const lights=T.ShaderChunk.lights_fragment_begin.replace(pointInfo,`
+  ${pointInfo}
+  if(pointLight.distance==${streetLampRange.toFixed(1)}){
+    float altitude=inverseTransformDirection(directLight.direction,viewMatrix).y;
+    float nearLamp=length(pointLight.position-geometryPosition);
+    directLight.color*=smoothstep(.055,.68,altitude)*smoothstep(.24,2.65,nearLamp);
+  }`)
 const cascades=lights.slice(0,lights.indexOf('#if ( NUM_DIR_LIGHTS'))+`
   #if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
     getDirectionalLightInfo( directionalLights[0], directLight );
@@ -15,7 +63,8 @@ const cascades=lights.slice(0,lights.indexOf('#if ( NUM_DIR_LIGHTS'))+`
         float nearVisibility=1.,farVisibility=1.;
         if(fade<1.){
           DirectionalLightShadow a=directionalLightShadows[0];
-          nearVisibility=getShadow(directionalShadowMap[0],a.shadowMapSize,a.shadowIntensity,
+          nearVisibility=streetTier>1.?streetShadow(directionalShadowMap[0],a,vDirectionalShadowCoord[0]):
+            getShadow(directionalShadowMap[0],a.shadowMapSize,a.shadowIntensity,
             a.shadowBias,a.shadowRadius,vDirectionalShadowCoord[0]);
         }
         #if NUM_DIR_LIGHT_SHADOWS > 1
@@ -35,7 +84,8 @@ const cascades=lights.slice(0,lights.indexOf('#if ( NUM_DIR_LIGHTS'))+`
 `+lights.slice(lights.indexOf('#if ( NUM_RECT_AREA_LIGHTS'))
 
 function receivers(scene){
-  const seen=new Set()
+  const seen=new Set(),data=scene.userData
+  data.shadowWidth={value:76}
   function install(o){
     const m=o.material
     if(!m||seen.has(m)||!(m.isMeshLambertMaterial||m.isMeshPhongMaterial||m.isMeshStandardMaterial))return
@@ -44,7 +94,16 @@ function receivers(scene){
     m.customProgramCacheKey=()=>key+'-sun'
     m.onBeforeCompile=function(shader,renderer){
       prepare.call(this,shader,renderer)
-      shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',cascades)
+      Object.assign(shader.uniforms,{streetTier:data.quality,shadowWidth:data.shadowWidth})
+      shader.fragmentShader=shader.fragmentShader
+        .replace('#include <shadowmap_pars_fragment>',penumbra)
+        .replace('#include <lights_fragment_begin>',cascades)
+      if(data.bounceGrid&&m.isMeshStandardMaterial){
+        Object.assign(shader.uniforms,{bounceGrid:data.bounceGrid,bounceOrigin:data.bounceOrigin,
+          bounceDay:data.sunPower,bounceNight:data.night})
+        shader.fragmentShader=cachePars+shader.fragmentShader
+          .replace('#include <lights_fragment_maps>','#include <lights_fragment_maps>\n'+irradianceTransfer)
+      }
     }
   }
   scene.traverse(install)
@@ -106,13 +165,14 @@ export function sunlight(scene,renderer){
   })
   const tint=new T.Color(),earth=new T.Color()
   return (anchor,t,tour,night,evening,weather)=>{
+    if(!software)scene.userData.shadowWidth.value=tour?260:76
     const gray=weather!=='晴'
     const rain=weather==='雨'
     const index=quality.value
     fill.color.set(gray?0xd5e4ff:0xc6dfff).lerp(tint.set(0xffe4d6),evening*.45).lerp(tint.set(0x93b7ff),night)
     fill.groundColor.set(gray?0xa7998d:0xd6b496).lerp(earth.set(0x837a8e),night)
-    fill.intensity=(gray?1.93:1.23)*(1.-night*.79)
-    main.intensity=(gray?rain?.4:.95:5.15-1.42*evening)*(1.-night)
+    fill.intensity=(gray?1.84:1.29)*(1.-night*.83)
+    main.intensity=(gray?rain?.32:.66:5.63-1.56*evening)*(1.-night)
     main.color.set(gray?0xf3f8ff:0xfff1d8).lerp(tint.set(0xff9046),evening)
     scene.environmentIntensity=(gray?.34:.46)*(1.-night*.92)
     for(const update of maps)update(anchor.x,anchor.y,t,index,tour,night)

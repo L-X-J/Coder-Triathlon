@@ -1,0 +1,38 @@
+杭州铁人三项 · 建筑及屋顶构件
+
+作者和原始发布者均为 tevy（https://tevy.dev/）。版本 v1，LOD0。
+清单 https://tevy.dev/models.json ，索引时间 2026-11-10T00:00:00.000Z
+以下每项均已核对索引许可、GLB copyright 和原文件 SHA-256。
+许可 CC0 1.0，允许改制和再分发，无署名要求。
+https://creativecommons.org/publicdomain/zero/1.0/
+
+原始 GLB 按网页末段标识加 .glb 命名，索引保存为 tevy.json。
+用 node artwork/architecture.mjs <原件目录> 处理。运行时仅读取本地文件。
+保留各主网格，展开节点变换，对齐墙面中线，去除静态发光玻璃，
+由游戏动态窗光替代。材质贴图降采样后另存 WebP。
+产物位于 src/scene/architecture/，构件名对应各贴图文件名前缀。
+
+balcony · Housing Facade Balcony Bay · 2026-11-07
+https://tevy.dev/models/housing-facade-balcony
+https://tevy.dev/models/housing-facade-balcony/v1/lod0.glb
+SHA-256 5d063334e099661877ac991a0f70d2da51109229a503bfd95931c718349f7fea
+
+grille · Housing Facade Caged Window Bay · 2026-11-07
+https://tevy.dev/models/housing-facade-caged-window
+https://tevy.dev/models/housing-facade-caged-window/v1/lod0.glb
+SHA-256 01a913db3342587bf6bfc6c0b0372956e1ce80b3533e34e4603ab67fb0cd89cf
+
+tank · Rooftop Water Tank · 2026-11-07
+https://tevy.dev/models/rooftop-water-tank
+https://tevy.dev/models/rooftop-water-tank/v1/lod0.glb
+SHA-256 d17542f26b8715da4a2d07246af458e7e9fac73e5c57f2c212b49c641b0b771b
+
+air · Rooftop Air Handler · 2026-11-07
+https://tevy.dev/models/rooftop-air-handler
+https://tevy.dev/models/rooftop-air-handler/v1/lod0.glb
+SHA-256 32799e0f10276043bd1a9e35cb82520451712e0ccf66cf87c1f777ad1487cc68
+
+mullions · Office Facade Module · 2026-10-27
+https://tevy.dev/models/facade-office-module
+https://tevy.dev/models/facade-office-module/v1/lod0.glb
+SHA-256 187ecfc47fddec52771286d2d87917cb1c3e05d06dfd0b1c9ce0f5252c2a6f3a

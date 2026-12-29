@@ -2,6 +2,7 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {bikeWheels,bikeScale,carScale,chassis,wheelbase} from '../chassis.js'
 import {rollWheels} from './wheels.js'
+import {projectorTrim} from './vehicle-details.js'
 import {rearTrim} from './tailgate.js'
 import {coachwork} from './coachwork.js'
 import sedan0 from './garage/sedan0.glb?url'
@@ -15,6 +16,8 @@ import tyre from './garage/tyre.webp'
 import courier from './garage/courier.webp'
 import courierNormal from './garage/courier-normal.webp'
 import courierRough from './garage/courier-rough.webp'
+import transit from './garage/transit.glb?url'
+import leather from './garage/leather-normal.webp'
 
 // Each vehicle can fall back independently to the local procedural model.
 // The source meshes are reused by parked cars, traffic and player variants.
@@ -22,13 +25,14 @@ export async function prepareCars(data){
   if(data.software)return
   const garage=data.garage={}
   const loader=new GLTFLoader(),images=new T.TextureLoader()
-  const models=Object.entries({sedan0,sedan2,hatchback0,hatchback2,suv0,suv2,bike})
-  const textures=Object.entries({tyre,courier,courierNormal,courierRough})
+  const models=Object.entries({sedan0,sedan2,hatchback0,hatchback2,suv0,suv2,bike,transit})
+  const textures=Object.entries({tyre,courier,courierNormal,courierRough,leather})
   await Promise.allSettled([
     ...models.map(async([key,url])=>{garage[key]=(await loader.loadAsync(url)).scene}),
     ...textures.map(async([key,url])=>{
       const map=await images.loadAsync(url)
       map.flipY=false
+      if(key==='leather')map.wrapS=map.wrapT=T.RepeatWrapping
       if(key==='courier')map.colorSpace=T.SRGBColorSpace
       map.anisotropy=4
       garage[key]=map
@@ -54,7 +58,7 @@ export function detailedCar(data,model,color,plate){
   const car=new T.Group(),suspension=new T.Group(),braking={value:0}
   const body=coachwork(data,color,'body',braking)
   const glass=coachwork(data,color,'glass',braking)
-  const wheels=coachwork(data,color,'wheel',braking)
+  const wheels=coachwork(data,color,'wheel',braking,src.getObjectByName('wheel_FL').position.y)
   const running=[],calipers=[]
   car.scale.set(...axleScale(model))
   car.position.y=-.027
@@ -76,6 +80,7 @@ export function detailedCar(data,model,color,plate){
     decal.position.set(x,y,0)
     suspension.add(decal)
   }
+  if(plate&&type==='sedan')projectorTrim(suspension)
   const lights=plate&&rearTrim(suspension,type,plateLayout[type])
   let last=0
   car.userData.animate=(speed,brake,travel,curvature,dt)=>{
@@ -93,6 +98,12 @@ export function detailedCar(data,model,color,plate){
 }
 
 export function trafficCar(data,model,color,parked=true){
+  const prop=data.garage?.transit?.getObjectByName(model)
+  if(prop){
+    const car=prop.clone()
+    car.material=coachwork(data,color,parked?'parked':'taxi',{value:0})
+    return car
+  }
   const source=data.garage?.[carType(model)+'2']?.children[0]
   if(!source)return
   const car=source.clone()

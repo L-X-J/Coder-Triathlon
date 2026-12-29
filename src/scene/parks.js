@@ -1,4 +1,9 @@
 import * as T from 'three'
+import {willowSprays} from './riparian.js'
+import {riverfront} from './riverfront.js'
+import {cruises} from './cruises.js'
+import {bamboo} from './arbor.js'
+import {lakeRelief} from './west-lake.js'
 import {lakeGardens,pleasureBoat,southernHills} from './lakeside.js'
 import {batch,unitBox,randomSource,TAU} from './shapes.js'
 import {foliage,streetTrees,treeCrown,treeTrunk} from './foliage.js'
@@ -6,14 +11,16 @@ import {contactShadow} from './lighting.js'
 import {sights,roads} from '../world.js'
 
 // Nearby trees and buildings use the same soft contact shadow as traffic.
-const greens=[0x335f45,0x557339,0x77874d,0x51804c,0x467050,0x8b992e,0x517643]
+const greens=[0x445f42,0x606f40,0x758750,0x557442,0x42644b,0x748335,0x567043]
 export const shadowMaterial=contactShadow(.31)
 export const shadePlane=new T.PlaneGeometry(2,2).rotateX(-Math.PI/2)
 export function parks(scene,wet){
   streetTrees(scene)
-  const random=randomSource(85)
+  const random=randomSource(85),uneven=randomSource(7198)
+  const relief=lakeRelief(scene,wet)
   const lamp=new T.MeshLambertMaterial()
   const low=scene.userData.software
+  const willow=low?null:willowSprays(scene)
   const trees=batch(scene,treeCrown(low),foliage(scene),330,low?740:1160,true)
   const bark=scene.userData.maps.bark?.value
   const trunks=batch(scene,treeTrunk(low),bark?new T.MeshLambertMaterial({map:bark}):lamp,330,580,true)
@@ -30,8 +37,9 @@ export function parks(scene,wet){
   const values=ctx.getImageData(0,0,mask.width,mask.height).data
   const busy=(x,z)=>values[(Math.floor(x/10)+Math.floor((z+1700)/10)*1450)*4+3]>65
   function tree(x,z,h,style=0,y=-1){
+    if(relief&&y<0)y=Math.max(y,relief(x,z)-.44)
     const col=greens[Math.floor(random()*greens.length)]
-    const r=h*.4,bounds=[x,z,r*1.4,r*1.4,y+h,0]
+    const r=h*(.32+uneven()*.12),bounds=[x,z,r*1.45,r*1.45,y+h,0]
     const cluster=(u,v,at,w,height,d,color,angle=0)=>trees(u,y+h*at,v,w,h*height,d,color,angle,bounds)
     shade(x+2,y+.27,z-2,r*1.2,1,r,0xffffff)
     trunks(x,y+h*.285,z,h*.021,h*.64,h*.021,bark?0xd3cdc1:0x77513d,x,bounds)
@@ -41,14 +49,19 @@ export function parks(scene,wet){
         cluster(x,z,.39+k*.185,w,.24,w,k>1?0x40663e:0x30553a,x+k*2.4)
       }
     }else{
-      cluster(x,z,.69,r,.39,r,col,z)
-      cluster(x-r*.49,z+r*.31,.8,r*.7,.32,r*.74,0x798e39,x)
-      if(style===2)for(let i=0;i<12;i++){
-        const a=i*TAU/12
-        // Slender tussocks hang from the canopy, with uneven tips above the lake.
-        const drop=.34+random()*.33
-        if(!low||i%3===0)cluster(x+.79*r*Math.cos(a),z+.79*r*Math.sin(a),
-          .75-drop*.5,.15*r,drop*.58,.34*r,i%3?0x678135:0x829742,-a)
+      const width=.65+.23*uneven(),tilt=uneven()*TAU
+      cluster(x,z,.64,r*width,.29,r*.79,col,z)
+      for(let j=0;j<3;j++){
+        const a=tilt+2.4*j,span=r*(.38+uneven()*.36)
+        cluster(x+Math.cos(a)*span,z+Math.sin(a)*span,.61+uneven()*.24,r*(.46+uneven()*.21),
+          .16+uneven()*.13,r*(.42+uneven()*.21),j===1?0x6f813c:col,a)
+      }
+      if(style===2){
+        if(willow)willow(x,y,z,r*1.21,h,r*1.21,0xf6f9dc,z,bounds)
+        else for(let i=0;i<4;i++){
+          const a=i*TAU/4
+          cluster(x+.79*r*Math.cos(a),z+.79*r*Math.sin(a),.5,.15*r,.33,.34*r,0x678135,-a)
+        }
       }
     }
   }
@@ -120,6 +133,7 @@ export function parks(scene,wet){
     tree(4566+side*12+j*5,5388+side*6-j*7,16,2)
   }
   const boat=pleasureBoat()
+  const reserved=low?null:cruises(scene,wet,boat)
   const boats=batch(scene,boat.geometry,boat.material,410,1190,true)
   for(let i=0;i<800;i++){
     const x=1800+random()*3550,z=5430+random()*2870
@@ -127,7 +141,7 @@ export function parks(scene,wet){
     if(wet(x-36,z)&&wet(x+36,z)&&wet(x,z-36)&&wet(x,z+36)){
       if(random()>.12)continue
       const a=random()*TAU
-      boats(x,-.72,z,1,1,1,0xffffff,a,[x,z,16,4.6,3.6,a])
+      if(!reserved?.(x,z))boats(x,-.72,z,1,1,1,0xffffff,a,[x,z,16,4.6,3.6,a])
     }else{
       for(let j=0;j<10;j++){
         const u=x+random()*12,v=z+random()*12
@@ -137,11 +151,40 @@ export function parks(scene,wet){
     }
   }
   if(!low){
-    lakeGardens(scene,wet,busy,tree,trees,pieces)
-    southernHills(scene,wet,trees)
+    lakeGardens(scene,wet,busy,tree,trees,pieces,relief)
+    if(relief)mountainTrees(scene,relief,busy,wet)
+    else southernHills(scene,wet,trees)
+    bamboo(scene,wet,busy)
     civicSquare(wet,busy,pieces,tree)
+    riverfront(scene,busy,tree)
   }
+  willow?.finish()
   for(const b of [pieces,trees,shade,patches,trunks,boats])b.finish()
+}
+
+
+// A continuous shaded canopy covers the terrain. Add separate cutouts on
+// slopes nearest the shore for parallax and an irregular horizon line.
+function mountainTrees(scene,relief,busy,wet){
+  const rng=randomSource(3407)
+  const material=foliage(scene)
+  const put=batch(scene,treeCrown(false),material,580,1630)
+  for(const [x0,z0,w,d,n] of [[2120,4220,2300,1610,5300],[2750,7920,3420,2780,7800],[810,8850,3400,3750,4500]]){
+    for(let i=0;i<n;i++){
+      const x=x0+w*rng(),z=z0+d*rng(),y=relief(x,z)
+      if(y<2)continue
+      const h=7+rng()*8
+      const color=[0x3c5a3e,0x54713c,0x416342,0x526537,0x697844][i%5]
+      put(x,y+h*.19,z,h*(.74+.23*rng()),h*.71,h*.92,color,TAU*rng())
+    }
+  }
+  for(let i=0;i<3500;i++){
+    const x=2550+3010*rng(),z=8560+1590*rng(),y=relief(x,z)
+    if(y>3||busy(x,z)||wet(x,z)||Math.sin(x*.026+z*.017)<-.52)continue
+    const h=6+8*rng()
+    put(x,Math.max(-1.5,y)+h*.35,z,h,h*.86,h*.95,i%3?0x4d6941:0x6c803c,x)
+  }
+  put.finish()
 }
 
 // The conference centre and theatre share a promenade facing the river. Stay
@@ -177,6 +220,7 @@ function civicSquare(wet,busy,put,tree){
 
 // Distant ridges vary along each contour, unlike a scaled ellipsoid.
 export function hills(scene,wet){
+  if(scene.userData.elevation)return
   const rng=randomSource(981)
   const ridge=new T.PlaneGeometry(2,2,28,28).rotateX(-Math.PI/2)
   const p=ridge.attributes.position

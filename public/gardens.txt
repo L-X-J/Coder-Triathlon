@@ -1,0 +1,58 @@
+杭州铁人三项 · 西湖地形、植被与滨水景观
+
+西湖地形 · Terrain Tiles / Skadi N30E120
+Terrain Tiles was accessed on 2026-12-29 from https://registry.opendata.aws/terrain-tiles/
+原始格网由 Mapzen（Linux Foundation）提供。按 Tilezen 归属说明，全球 SRTM、GMTED2010 及 ETOPO1 数据为公有领域，可复制、修改及再分发。请保留归属和数据说明。
+Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.
+SRTM mission by NASA and NGA. Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration.
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+https://github.com/tilezen/joerd/blob/master/docs/formats.md
+https://www.usgs.gov/centers/eros/science/usgs-eros-archive-digital-elevation-shuttle-radar-topography-mission-srtm
+
+来源与版本
+https://s3.amazonaws.com/elevation-tiles-prod/skadi/N30/N30E120.hgt.gz
+S3 Last-Modified 2016-04-24 10:29:06 UTC，3601 × 3601，1 角秒，米制高程。
+SHA-256 039632d32f2365ca52edae7fac45381e087ce2cd5383a5f4dac8af189aca76d6
+node artwork/west-lake-dem.mjs /path/to/N30E120.hgt.gz
+以地图本地坐标 (-3648, 3104) 为起点，向东、向南分别以 32 米间距双线性重采样，共 320 × 320 点。
+本地衍生文件 src/scene/materials/west_lake.dem，行优先，16 位有符号小端整数，单位分米。
+SHA-256 622d5e5b018966fe64262a2fb46f67e78788410b8420172a953e4daaa78df973
+运行时参考低地和湖面扣除 10 米，软化低海拔和城市回波，按当前水域、建筑、道路、景点避让。山势、植被和岸线经游戏化处理，仅作布景，不可用于测绘或导航。道路及水系数据许可另见 map-data.txt。
+
+新增植被 · tevy
+作者 tevy，以下四个模型及其贴图均为 CC0 1.0，可复制、改制和再分发，包括商用。许可不授予商标、专利等其他权利。无作者背书或担保。
+https://creativecommons.org/publicdomain/zero/1.0/
+https://tevy.dev/models.json
+各条目已核对模型页、清单、GLB 版权字段及校验和。下列哈希均为输入文件的 SHA-256。
+
+Ginkgo Tree · v1 · 2026-10-28
+https://tevy.dev/models/ginkgo-tree
+ginkgo-tree0.glb https://tevy.dev/models/ginkgo-tree/v1/lod0.glb
+90e12309f917844ca7b1ee3bdf9866527396650b5dd5baf963c8f88daa6114cd
+ginkgo-tree2.glb https://tevy.dev/models/ginkgo-tree/v1/lod2.glb
+fb6e114612190062add7cb7c4fb8fd3ae6826acfc1693a7d5e520e412944a024
+
+European Beech · v1 · 2026-10-26
+https://tevy.dev/models/european-beech
+european-beech0.glb https://tevy.dev/models/european-beech/v1/lod0.glb
+f0dc876f2eaebc9ee71777e3f459f9e0d4e5b70996e402db4b435d99d09fc526
+european-beech2.glb https://tevy.dev/models/european-beech/v1/lod2.glb
+f52e44fc1de7bcd31c1eb6a2cdcd509e5fae18d7ab2162f89d1bdbe17eac5f00
+
+Bamboo Clump · v1 · 2026-11-07
+https://tevy.dev/models/bamboo-clump
+bamboo-clump2.glb https://tevy.dev/models/bamboo-clump/v1/lod2.glb
+745d45905e41f44d5fec02e9e750264fa94abd61c36f378f00d2a622f46f5b47
+
+Young Bamboo Clump · v1 · 2026-11-07
+https://tevy.dev/models/young-bamboo-clump
+young-bamboo-clump2.glb https://tevy.dev/models/young-bamboo-clump/v1/lod2.glb
+85948d53e2c24d70c76dde08053d3ef99c13f9d689698a6da00822db2aa5888c
+
+转换
+把以上六个文件按所列本地文件名放入单独目录，执行 node artwork/hangzhou-trees.mjs /path/to/inputs。
+解码 GLB、合批树皮和分叉，去掉银杏树池篦子，保留风动权重及遮蔽。法线与颜色图转 WebP。运行时调节树龄比例、冠幅、偏斜、叶色和风动参数。以山毛榉的枝干骨架拟合香樟与桂花的轮廓，未逐种实地扫描。
+输出 src/scene/materials/garden_trees.glb 以及同目录 garden_ginkgo_*、garden_evergreen_*、garden_bamboo_leaves.webp、garden_shoots_leaves.webp。远景切片另复用 plane-tree.txt 中法桐叶片图集，树皮扫描见 street-materials.txt。
+柳条、芦苇、山体森林、尾流和滨江平台由项目运行时代码生成，无额外外部图像或模型。城市阳台比例参考杭州网公开报道，形状已按简化地图调整。
+https://hznews.hangzhou.com.cn/xinzheng/quxian/content/2012-11/02/content_4457933_2.htm
+https://ori.hangzhou.com.cn/ornews/content/2011-04/27/content_3706894.htm

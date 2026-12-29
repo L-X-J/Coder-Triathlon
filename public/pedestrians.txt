@@ -17,3 +17,17 @@ https://tevy.dev/models/cyclist
 按网址末段重命名为 casual-walker.glb、dog-walker.glb、cyclist.glb。
 node artwork/pedestrians.mjs <源文件目录> 将蒙皮网格、走路和待机动画
 转为标准 GLB，并将颜色图转为 WebP，存入 src/scene/walkers/。
+
+第三阶段补充，tevy，固定 v1，2026-10-26，LOD1，CC0 1.0
+https://tevy.dev/models.json 与文件版权、SHA-256 逐项核对，允许修改并再分发。
+保留 walk、idle、look_around 动画，复用上面的脚本解码、换材质并转为 512 宽 WebP。
+
+Hiker
+https://tevy.dev/models/hiker
+https://tevy.dev/models/hiker/v1/lod1.glb
+bbf5f07bf23991a967cd29ef6c692d852047f1fc0d6860f689108e8e485b2f6e
+
+Road Worker
+https://tevy.dev/models/road-worker
+https://tevy.dev/models/road-worker/v1/lod1.glb
+a7b66ac6b58404ad4d076b25dd77412191ef2462c6f5f06e72eb9cd854d4d17b

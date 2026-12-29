@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import props from './street-props/street.glb?url'
+import {wearMasks} from './road-wear.js'
 import {along,roads} from '../world.js'
 import {bake,batch,box,drum,randomSource,TAU} from './shapes.js'
 
@@ -68,6 +69,13 @@ function stencil(draw){
   return map
 }
 function cover(c){
+  const edge=c.createRadialGradient(0,0,111,0,0,192)
+  edge.addColorStop(0,'#191b1b')
+  edge.addColorStop(.34,'#151819eb')
+  edge.addColorStop(.67,'#21222266')
+  edge.addColorStop(1,'transparent')
+  c.fillStyle=edge;c.fillRect(-192,-192,384,384)
+  c.scale(.735,.735)
   c.fillStyle='#313333'
   c.beginPath();c.arc(0,0,191,0,TAU);c.fill()
   for(const r of [188,174,169,151,70,63]){
@@ -108,6 +116,7 @@ function drain(){
 // gaps at crossings and entrances. Paint and metal covers lie on the road.
 export function curbside(scene,doorways,wet){
   if(scene.userData.software)return
+  wearMasks(scene)
   const instances=m=>batch(scene,m.geometry,m.material,155,132,true)
   const rail=instances(railing()),posts=instances(bollard()),grate=instances(drain())
   const paint=(draw,opacity)=>{
@@ -123,14 +132,14 @@ export function curbside(scene,doorways,wet){
         put(p.x,y,p.y,w,1,d,0xffffff,angle)
       }
       for(let t=31;t<e.length-25;t+=25){
-        set(grate,t,9.92,.141)
+        set(grate,t,9.92,.123)
         const p=along(e,t,side*10.51)
         if(wet(p.x,p.y)||doorways.get(e.id)?.some(b=>side===b.side&&Math.abs(t-b.u)<7))continue
         if((Math.round(t/25)+e.id)%3===0)set(posts,t,10.53,.24)
         else set(rail,t,10.48,.242)
       }
-      for(let t=43;t<e.length-22;t+=69)set(mark,t,8.68,.143,1.26,2.25,a-side*Math.PI/2)
-      for(let t=side>0?35:58;t<e.length-26;t+=73)set(disk,t,4.04,.134,.83,.83,a+t)
+      for(let t=43;t<e.length-22;t+=69)set(mark,t,8.68,.124,1.26,2.25,a-side*Math.PI/2)
+      for(let t=side>0?35:58;t<e.length-26;t+=73)set(disk,t,4.24,.122,1.13,1.13,a+t)
     }
   }
   for(const put of [rail,posts,grate,disk,mark])put.finish()

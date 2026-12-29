@@ -209,16 +209,16 @@ kbd{display:inline-block;font:600 12px system-ui,sans-serif;padding:2px 5px;bord
   .roadside .btn{font-size:16px}
 }
 
-.hours{display:flex;justify-content:center;gap:8px;margin-top:10px}
-.hours button{color:#d7d9e8;background:var(--raised);border-radius:8px;font:16px var(--font);padding:6px 12px 8px}
+.hours{display:flex;justify-content:center;gap:4px;margin:10px auto 0;max-width:265px}
+.hours button{color:#d7d9e8;background:var(--raised);border-radius:8px;font:15px var(--font);padding:7px 4px;flex:1 0 auto}
 .hours button[aria-pressed=true]{color:#12253b;background:var(--mint)}
 @media(min-aspect-ratio:111/100){
-  .tourInfo{left:var(--gap);transform:none;text-align:left;max-width:min(31vw,400px)}
+  .tourInfo{left:var(--gap);transform:none;text-align:left;max-width:clamp(257px,31vw,400px)}
   .tourInfo h2,.hours{justify-content:start}
 }
 @media(max-height:540px){
   .hours{gap:5px;margin-top:5px}
-  .hours button{font-size:14px;padding:6px}
+  .hours button{font-size:14px;padding:5px 2px}
 }
 @media(max-width:380px){
   .tourInfo{padding:10px 11px}
@@ -284,4 +284,16 @@ kbd{display:inline-block;font:600 12px system-ui,sans-serif;padding:2px 5px;bord
 }
 @media(max-width:799px){
  #play.cockpit #signal .roadstate{white-space:normal}
+}
+
+.graphics{display:flex;align-items:center;gap:4px;margin:12px 0;color:var(--dim);font-size:14px}
+.graphics span{margin-right:6px}
+.graphics button{color:var(--text);background:var(--raised);border-radius:7px;min-width:36px;flex:1;font:15px var(--font);padding:7px 5px}
+.graphics button[aria-pressed=true]{color:#12253b;background:var(--mint)}
+.tourInfo .graphics{margin:7px auto 0;max-width:265px;color:#d7d9e8}
+.tourInfo .graphics button{font-size:14px;color:#e4e8f0}
+.tourInfo .graphics button[aria-pressed=true]{color:#12253b}
+@media(max-height:500px) and (orientation:landscape){
+  .tourInfo .graphics{margin-top:4px;gap:3px}
+  .tourInfo .graphics button{min-width:28px;padding:4px 0}
 }

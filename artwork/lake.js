@@ -1,114 +1,152 @@
-// West Lake at the start of a shift. The rider and the pagoda are the live models.
+// A still for the title screen. Keep the chapter UI independent of WebGL.
+// The delivery bike, rider, pagoda, boats and water come from the street view.
 import * as T from 'three'
 import {box,drum,bar,ball,bake,mesh,randomSource} from '../src/scene/shapes.js'
 import {pagoda} from '../src/scene/landmarks.js'
 import {scooter} from '../src/scene/scooter.js'
+import {noise,surface} from '../src/scene/surfaces.js'
+import {reflections} from '../src/scene/reflections.js'
+import {prepareMaterials} from '../src/scene/materials.js'
+import {prepareCars} from '../src/scene/garage.js'
+import {prepareTrees} from '../src/scene/foliage.js'
+import {pleasureBoat} from '../src/scene/lakeside.js'
+import {finish} from '../src/scene/finish.js'
+import {bikeScale} from '../src/chassis.js'
 
-const ink=0x273c49,bronze=0xba7743,tile=0x315060
-const shine=color=>new T.MeshBasicMaterial({color})
-function dawn(){
-  const c=document.createElement('canvas'),r=randomSource(200)
-  c.width=2560;c.height=1440
-  const x=c.getContext('2d')
-  function path(points,color){
-    x.fillStyle=color;x.beginPath()
-    points.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.closePath();x.fill()
-  }
-  function gradient(stops,start=0,end=820){
-    const g=x.createLinearGradient(0,start,0,end)
-    stops.forEach((a,i)=>g.addColorStop(i/(stops.length-1),a))
-    return g
-  }
-  x.fillStyle=gradient(['#41859f','#9ec8c4','#ffcc96','#ffa375','#ffdeac'])
-  x.fillRect(0,0,c.width,c.height)
-  const sx=1490,sy=439
-  const sun=x.createRadialGradient(sx,sy,0,sx,sy,740)
-  for(const [at,a] of [[0,'#fff9bd'],[.16,'#fff9ba'],[.24,'#ffe8a6c5'],[.66,'#ffbc835e'],[1,'#ffcd8700']])sun.addColorStop(at,a)
-  x.fillStyle=sun;x.fillRect(0,0,c.width,c.height)
-  for(let i=0;i<52;i++){
-    const u=r()*2700-270,v=32+r()*495,w=60+r()*460,h=w*(.015+r()*.08)
-    path([[u,v],[u+.07*w,v-.09*h],[u+.18*w,v-.53*h],[u+.36*w,v-.5*h],[u+.56*w,v-h],[u+.78*w,v-.39*h],[u+.92*w,v-.27*h],[u+w,v]],i%3?'#fffad938':'#ffddb655')
-    x.fillStyle='#ffebc94d'
-    x.fillRect(u-.2*w,v+5,w*.7,3)
-  }
-  x.fillStyle='#fffbe0';x.beginPath();x.arc(sx,sy,104,0,Math.PI*2);x.fill()
-  for(let j=0;j<5;j++){
-    const y0=470+j*54,pts=[[-20,760]]
-    let f=0
-    for(let k=0;k<93;k++){
-      f=f*.76+(r()-.5)*23
-      const u=k*30-30,v=y0+61*Math.cos((u-sx)/(145+j*12))+f+28*Math.cos(u/69+j)-Math.max(0,Math.abs(u-sx)-360)*.113
-      pts.push([u,v])
-    }
-    path([...pts,[2750,760]],gradient([['#e49b80','#ffd99f'],['#d38f81','#ffd59e'],['#aa7f83','#f9bf8e'],['#686e82','#deb492'],['#335c70','#729497']][j],y0-110,729))
-  }
-  for(let i=0;i<10;i++){
-    const u=1080+r()*290,v=160+r()*215,k=.28+r()
-    path([[u-23*k,v-8*k],[u-10*k,v-8*k],[u,v-1*k],[u+8*k,v-12*k],[u+26*k,v-17*k],[u+9*k,v-8*k],[u,v+4*k],[u-11*k,v-5*k]],'#4e5561')
-  }
-  x.fillStyle=gradient(['#ffcf98','#93b8b4','#4d96a4','#235976'],724,1170)
-  x.fillRect(0,724,2560,800)
-  for(let i=0;i<3350;i++){
-    const y=724+r()**1.35*450,u=r()*2560,w=(3+r()*146)*(.25+(y-720)*.0034),h=.6+r()*(1+(y-720)*.026)
-    const dx=Math.abs(u-sx)
-    const col=dx<r()*(100+(y-724)*.75)?['#ffbe75','#fff0b7','#fffad9','#fff8bf'][i%4]:['#ffc88042','#12486020','#fffedc44','#2d648c27','#fff4bc60'][i%5]
-    path([[u-w/2,y],[u+w*.45,y],[u+w*.32,y+h],[u-w/3,y+h*.81]],col)
-  }
-  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
-  return map
+const ink=0x273c49,bronze=0xba7743
+const shine=color=>new T.MeshBasicMaterial({color:new T.Color(color).multiplyScalar(4.)})
+
+// Draw the same horizon from the eye and from the reflected camera.
+// Successive wooded ridges lose contrast through the valley mist.
+function dusk(scene){
+  const mat=new T.ShaderMaterial({
+    side:T.BackSide,depthWrite:false,
+    uniforms:{grain:{value:noise},sun:scene.userData.sun},
+    vertexShader:`varying vec3 ray;
+      void main(){ray=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*ray,1.);gl_Position.z=gl_Position.w;}`,
+    fragmentShader:`
+      varying vec3 ray;
+      uniform sampler2D grain;
+      uniform vec3 sun;
+      float haze(vec2 p){
+        float v=0.;
+        for(int i=0;i<8;i++){
+          v+=texture2D(grain,p).r*exp2(-float(i)-1.);
+          p=mat2(1.89,.84,-.84,1.89)*p;
+        }
+        return v;
+      }
+      void main(){
+        vec3 d=normalize(ray);
+        float height=max(0.,d.y),dist=length(sun-d);
+        float sunward=exp(-2.7*dist);
+        vec3 saffron=vec3(3.51,1.35,.38);
+        vec3 air=mix(vec3(1.35,.475,.264),saffron,sunward);
+        vec3 blue=vec3(.027,.184,.43);
+        vec3 col=mix(air,blue,1.-exp(-6.9*height));
+        vec2 uv=d.xz/(height+.035);
+        float vapor=haze(uv*.013);
+        float cloud=smoothstep(.49,.677,vapor)*smoothstep(.015,.18,height);
+        vec3 lit=mix(vec3(1.63,.73,.39),vec3(.59,.42,.43),smoothstep(.49,.72,vapor));
+        col=mix(col,lit,cloud*.84);
+        col+=vec3(1.,.64,.24)*(2.6*exp(-dist*13.)+12.*exp(-dist*47.));
+        col+=vec3(26.,19.,12.)*(1.-smoothstep(.029,.03,dist))*(1.-cloud*.69);
+        float x=atan(d.x,-d.z);
+        for(int j=0;j<6;j++){
+          float f=float(j),u=x+.317*f;
+          float crest=.145-.024*f+.029*sin(7.4*u+.7*f)+.012*cos(u*18.+1.8);
+          crest+=.056*(haze(vec2(u*.071,17.12+f))-.5);
+          crest+=.084*smoothstep(.33,.79,abs(x));
+          crest-=.065*exp(-pow(abs(x-.103)*6.,2.));
+          crest=max(.003,crest);
+          float valley=1.-smoothstep(.0,.094,crest-height);
+          float detail=haze(vec2(u*1.68,d.y*.912));
+          vec3 near=vec3(.014,.058,.084)*(.29+detail);
+          float sunlight=exp(-abs(x-.11)*9.);
+          vec3 ridge=mix(near,vec3(.51,.199,.146)+vec3(1.18,.67,.28)*sunlight,
+            exp(-.54*f)*(.96-.46*valley+.15*detail));
+          ridge+=vec3(.21,.099,.044)*exp(-max(0.,d.y)*28.)*sunlight;
+          col=mix(col,ridge,1.-smoothstep(crest-.00048,crest+.00048,height));
+        }
+        gl_FragColor=vec4(col,1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  })
+  mesh(scene,new T.SphereGeometry(630,32,28),mat).renderOrder=20
 }
 
-function boat(scene,x,z,size){
-  const g=new T.Group()
-  const wood=0x8b4932
-  box(g,wood,0,.4,0,13,.84,4)
-  box(g,bronze,0,.9,0,13.4,.27,4.26)
-  for(const a of [-1,1]){
-    box(g,wood,a*7,.83,0,3,.67,3.2).rotation.z=a*.34
-    for(const b of [-1,1]){
-      bar(g,wood,[4*a,1,1.8*b],[4*a,4.3,1.8*b],.19)
-      ball(g,shine(0xffb34f),4*a,3.7,2*b,.48,.66,.48,8)
-    }
-    box(g,tile,0,4.72,a*1.33,10.4,.68,3).rotation.x=a*.38
-  }
-  box(g,ink,0,5.4,0,10,.56,.56)
-  box(g,wood,0,1.1,1.97,9,.65,.26)
-  const craft=bake(g)
-  craft.position.set(x,-1.78,z);craft.scale.setScalar(size);craft.rotation.y=-.17
-  scene.add(craft)
-}
 function landscape(scene){
-  const r=randomSource(120)
-  const island=new T.Group(),g=new T.Group()
+  const r=randomSource(120),g=new T.Group()
   pagoda(g,5)
-  g.rotation.y=-Math.PI/8
-  island.add(g)
-  ball(island,0x315450,10,-9,0,152,23,46,11)
-  for(let i=0;i<215;i++){
-    const x=r()*280-114,h=2+15*Math.max(0,1-Math.abs(x)/118)
-    const z=19+r()*18
-    ball(island,[0x154642,0x184451,0x798455,0x5c622f,0xde7c2e][i%5],x,Math.max(0,h-6)+r()*6,z,5+8*r(),6+9*r(),7,7)
+  const tower=bake(g)
+  tower.rotation.y=-Math.PI/8
+  tower.scale.setScalar(.349)
+  tower.position.set(61,1.5,-132)
+  scene.add(tower)
+  const tree=scene.userData.planeTree
+  const part=(name,map,alphaTest=0)=>{
+    const m=new T.InstancedMesh(tree.model.getObjectByName(name+'1').geometry,
+      new T.MeshLambertMaterial({map,alphaTest,side:T.DoubleSide,vertexColors:true}),214)
+    scene.add(m)
+    return m
   }
-  const b=bake(island)
-  b.scale.setScalar(.36);b.position.set(63,-2.5,-132)
-  scene.add(b)
-  boat(scene,-2.5,-35,.58)
-  boat(scene,27,-41,.55)
-  boat(scene,38,-79,.43)
+  const wood=part('bark',tree.bark),leaves=part('leaves',tree.leaves,.3)
+  const island=ball(scene,0x35462c,69,-9,-128,55,15,24,64)
+  island.material=new T.MeshStandardMaterial({color:0x4f5327,roughness:1})
+  const obj=new T.Object3D()
+  for(let i=0;i<leaves.count;i++){
+    const a=i*2.4,k=.28+.68*Math.sqrt(r())
+    obj.position.set(67+Math.sin(a)*k*51,Math.sqrt(1.-k*k)*15.-9.72,-128+Math.cos(a)*k*23)
+    obj.rotation.y=r()*6.28
+    obj.scale.setScalar(.298+r()*.23)
+    obj.updateMatrix()
+    wood.setMatrixAt(i,obj.matrix)
+    leaves.setMatrixAt(i,obj.matrix)
+    leaves.setColorAt(i,new T.Color([0x90c363,0xc2c47a,0xe39738,0xa2c580][i%4]))
+  }
+  const boat=pleasureBoat()
+  for(const [x,z,s] of [[-2.5,-35,.48],[28,-54,.48],[40,-84,.42]]){
+    const craft=boat.clone()
+    craft.position.set(x,-.76,z);craft.scale.setScalar(s);craft.rotation.y=-.27
+    scene.add(craft)
+  }
+  const wings=[]
+  for(const [x,y,w] of [[-8,26,.54],[-6,27,.86],[-4.4,25.3,.62],[-2,27.8,.78],[-1.6,25.9,.38],[1,28.6,.58],[2.1,26.4,.42]]){
+    for(const sign of [-1,1]){
+      const span=w*sign,flap=w*(.22+.19*Math.cos(2*y)+sign*Math.sin(x)*.17)
+      wings.push(x,y,-42,x+span*.55,y+flap,-42,x+span*.56,y+flap-w*.14,-42,
+        x,y,-42,x+span*.56,y+flap-w*.14,-42,x,y-w*.17,-42,
+        x+span*.55,y+flap,-42,x+span,y+flap-w*.085,-42,x+span*.56,y+flap-w*.14,-42)
+    }
+  }
+  const birds=new T.BufferGeometry()
+  birds.setAttribute('position',new T.Float32BufferAttribute(wings,3))
+  mesh(scene,birds,new T.MeshBasicMaterial({color:0x384150,side:T.DoubleSide}))
+  const depth=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1)
+  depth.needsUpdate=true
+  scene.userData.shoreDepth={value:depth}
+  const water=mesh(scene,new T.PlaneGeometry(1370,950),surface(scene,'water'),0,-.94,-476)
+  water.rotation.x=-Math.PI/2
+  water.material.fog=false
+  water.layers.set(1)
 }
 function willow(scene,side){
   const g=new T.Group(),r=randomSource(174+side)
   for(let i=0;i<74;i++){
     let x=side*(8+r()*19),y=21.7+r()*7,z=3+r()*4
     const n=Math.floor((10+18*r())*(side===1&&x<16?.28:.78)*(.1+Math.max(0,Math.min(1,(Math.abs(x)-5)/10))))
-    const color=[0x4c7958,0x9da934,0x315645,0xebaa32,0x417252,0x42673c][i%6]
+    const color=[0x496349,0x869336,0x214436,0xcca42d,0x417252,0x42673c][i%6]
+    const lean=(r()-.42)*.32
     for(let j=0;j<n;j++){
       const old=[x,y,z]
-      x-=.14*side*Math.sin(2.7+j*.13+i);y-=.45;z+=.05
-      bar(g,0x383827,old,[x,y,z],.026,4)
+      x-=lean+.094*side*Math.sin(2.7+j*.24+i);y-=.32+.17*r();z+=.05
+      bar(g,0x383827,old,[x,y,z],.021,4)
       for(const a of [-1,1]){
-        const leaf=ball(g,color,x+a*.17,y-.28,z,.104,.63,.078,5)
-        leaf.rotation.z=a*.47+.43*Math.cos(j*.2+i)
+        const l=.48+.42*r()
+        const leaf=ball(g,color,x+a*.147,y-.42,z,.05+.041*r(),l,.026,8)
+        leaf.rotation.z=a*(.16+.46*r())+.4*Math.cos(j*.2+i)-lean
+        leaf.rotation.y=r()*1.48
       }
     }
   }
@@ -142,8 +180,20 @@ function walkway(scene){
     leaf.scale.x=1.6;leaf.rotation.y=r()*6.28
   }
   const path=bake(g);path.rotation.y=-.125
+  path.material=new T.MeshStandardMaterial({vertexColors:true,roughness:.58})
+  path.material.onBeforeCompile=shader=>{
+    shader.uniforms.tile=scene.userData.maps.paving
+    shader.vertexShader='varying vec3 slab;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nslab=position;')
+    shader.fragmentShader='varying vec3 slab;uniform sampler2D tile;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      if(slab.y<.01)diffuseColor.rgb*=.09+texture2D(tile,slab.xz/14.).rgb*2.;
+    `)
+  }
   scene.add(path)
-  const rider=scooter()
+  const rider=new T.Group(),bike=scooter(false,true,scene.userData)
+  bike.scale.setScalar(1/bikeScale)
+  bike.position.y=0
+  rider.add(bike)
   rider.scale.setScalar(1.06)
   rider.rotation.y=2.53
   rider.position.set(9.65,-.14,0)
@@ -170,24 +220,39 @@ function walkway(scene){
     }
   }
   willow(scene,1);willow(scene,-1)
+  return rider
 }
-export function lake(scene,camera){
-  scene.background=dawn()
-  scene.fog=new T.FogExp2(0xffc396,.003)
+export async function lake(scene,camera,renderer){
+  const data=scene.userData
+  const night={value:.075}
+  Object.assign(data,{quality:{value:3},evening:{value:.9},sunPower:{value:1},
+    rainLevel:{value:0},season:{value:3.25},sky:{value:new T.Color(0x628fc2)},
+    sun:{value:new T.Vector3(.109,.149,-1).normalize()}})
+  scene.fog=new T.FogExp2(0xffac7b,.00161)
+  scene.environmentIntensity=.29
   camera.position.set(0,10,33)
   camera.lookAt(0,8.6,0)
-  scene.add(new T.HemisphereLight(0xfff9ec,0xd5b3de,1.4))
-  const fill=new T.DirectionalLight(0xffe2b5,1.5)
+  camera.updateMatrixWorld()
+  const reflect=reflections(scene,camera,renderer)
+  await Promise.all([prepareMaterials(scene,renderer,night),prepareCars(data),prepareTrees(scene)])
+  scene.add(new T.HemisphereLight(0xc4d9ff,0xffb590,1.24))
+  const fill=new T.DirectionalLight(0xffe6c4,1.3)
   fill.position.set(-21,26,14)
-  scene.add(fill)
-  const key=new T.DirectionalLight(0xffc273,3.4)
-  key.position.set(23,25,-45)
+  const key=new T.DirectionalLight(0xffb158,6.3)
+  key.position.copy(data.sun.value).multiplyScalar(90)
   key.castShadow=true
-  Object.assign(key.shadow.camera,{near:.5,far:105,left:-34,right:34,top:26,bottom:-26})
+  Object.assign(key.shadow.camera,{near:.5,far:166,left:-34,right:34,top:26,bottom:-26})
   key.shadow.mapSize.set(4096,4096)
-  key.shadow.bias=-.0001
-  key.shadow.normalBias=.027
-  scene.add(key)
+  key.shadow.bias=-.000018
+  key.shadow.normalBias=.029
+  scene.add(fill,key)
+  data.sunDepth=key.shadow
+  dusk(scene)
   landscape(scene)
-  walkway(scene)
+  const rider=walkway(scene)
+  const render=finish(scene,camera,renderer)
+  return ()=>{
+    reflect(-.94,rider,0,false)
+    render(0,0)
+  }
 }

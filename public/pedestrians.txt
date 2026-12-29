@@ -1,0 +1,19 @@
+杭州铁人三项 · 行人
+
+以下三个角色及其骨骼、动画和贴图由 tevy 以 CC0 1.0 提供。
+https://creativecommons.org/publicdomain/zero/1.0/
+均取自 v1 / lod1.glb，SHA-256 如下。
+
+Casual Walker
+https://tevy.dev/models/casual-walker
+ed578eebe688843f684391719158a08bf454665fd63f16df6b4745a57cffda9f
+Dog Walker
+https://tevy.dev/models/dog-walker
+a5408cf77434f9a74b112bc4924f07e1f86191edfac7f11eb4bb29b7d28b0ef4
+Cyclist
+https://tevy.dev/models/cyclist
+004d368ae5c3933b77eb159f338b1023cac50eebdffc0f94ef449b940c00b3bb
+
+按网址末段重命名为 casual-walker.glb、dog-walker.glb、cyclist.glb。
+node artwork/pedestrians.mjs <源文件目录> 将蒙皮网格、走路和待机动画
+转为标准 GLB，并将颜色图转为 WebP，存入 src/scene/walkers/。

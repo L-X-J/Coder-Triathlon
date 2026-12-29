@@ -56,7 +56,7 @@ export function ratePanel(s){
   return title('时间倍率','clock')+
     '<p>现实 1 秒 = 游戏 <em>'+(s.config.rate===60?'1 分钟':s.config.rate+' 秒')+'</em></p>'+
     '<div class="gears">'+rates.map((v,i)=>'<button data-act="rate-'+v+'" aria-pressed="'+(v===s.config.rate)+'">'+v+'×<kbd>'+(i+1)+'</kbd></button>').join('')+'</div>'+
-    '<p>手动驾驶可以试试 5× 或 10×。巡游、等灯或开智驾时，可以随时切到 60×。</p>'+
+    '<p>1× 按现实时间驾驶。自由驾驶建议保持 1×，车道驾驶可试试 5× 或 10×。</p>'+
     '<small>新单报价与里程成本同步换档。'+(s.job?'当前订单按接单时的 '+s.job.rate+'× 结算。':'已接订单保留原倍率。')+'租金、饭钱和罚款不变。</small>'+
     actions(btn('close','返回街头','gold'))
 }

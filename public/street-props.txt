@@ -1,0 +1,30 @@
+杭州铁人三项 / 街头设施
+
+以下四个 3D 模型及其嵌入材质来自 tevy，均为 CC0 1.0。
+https://tevy.dev/
+https://creativecommons.org/publicdomain/zero/1.0/
+
+下载版本均为 v1 / LOD1，文件名为下列条目标识加 .glb。
+用 node artwork/street-props.mjs <原始 GLB 文件夹> 可重新生成资源。
+本地 src/scene/street-props/street.glb 保留几何与材质参数，已合并静态零件。
+颜色、法线、粗糙度/金属度和自发光贴图经离线解码后另存为 WebP。
+
+step-through-shopping-bicycle
+https://tevy.dev/models/step-through-shopping-bicycle
+https://tevy.dev/models/step-through-shopping-bicycle/v1/lod1.glb
+SHA-256 5e94b38f4b2004c434d4e94b86d86eefaa2307a31be88927e2b07abf6436398a
+
+fire-hydrant
+https://tevy.dev/models/fire-hydrant
+https://tevy.dev/models/fire-hydrant/v1/lod1.glb
+SHA-256 be13058e8311a1ac8608a1431499209f26dfbe87512399806a907518d5fc8879
+
+newsstand-kiosk
+https://tevy.dev/models/newsstand-kiosk
+https://tevy.dev/models/newsstand-kiosk/v1/lod1.glb
+SHA-256 479f9d60cca49783fe33502d4644e158bfe21b259a545172ea08627df437e40f
+
+street-food-stall-cart
+https://tevy.dev/models/street-food-stall-cart
+https://tevy.dev/models/street-food-stall-cart/v1/lod1.glb
+SHA-256 00ac93ba8c4d981e6393d019ed607af990f80e18428fa811d28243fc855ea0d9

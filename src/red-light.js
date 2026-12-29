@@ -68,7 +68,7 @@ export function observeRed(s,a,b,n,out,t,dt){
   }
   // An early steering input isn't proof of which exit was actually taken.
   const bike=s.vehicle!==2
-  if(!b.turn&&canTurnRight(n,e)&&(bike||!hasArrow(n,e)))return
+  if(!(s.free?out:b.turn)&&canTurnRight(n,e)&&(bike||!hasArrow(n,e)))return
   s.redEntry=null
   if(!rightOnRed(n,e,out,bike))return r
 }

@@ -3,10 +3,10 @@ import {forwardU,lanes,outgoing,pointAt,roadHalf,signedTurn,stopLine,turnLane} f
 
 // Mirror the crosswalk across the junction, then snap to an actual curb.
 // At narrow forks keep the target within one road width of the centre.
-const curb=roadHalf+1.6
+const curb=roadHalf+.62
 function farSidePost(n,e){
   const incoming=-outgoing(e,n),dx=e.dx*incoming,dy=e.dy*incoming
-  const across=e.length+Math.min(stopLine(n,e)-7.5,roadHalf*2)
+  const across=e.length+Math.min(stopLine(n,e)-3.2,roadHalf*2)
   const right=pointAt(e,incoming,across,curb),left=pointAt(e,incoming,across)
   let best,sign,distance=Infinity
   for(const out of n.edges){
@@ -27,7 +27,7 @@ function farSidePost(n,e){
   }
   // Reach back over the approach lanes, leaving room for the widest arrow panel.
   const offset=(best.y-n.y)*dx-(best.x-n.x)*dy-lanes[1]
-  const reach=sign*Math.max(7.5,sign*offset)
+  const reach=sign*Math.max(2.9,sign*offset)
   return {x:best.x,y:best.y,angle:Math.atan2(dy,dx),reach}
 }
 

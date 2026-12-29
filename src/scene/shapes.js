@@ -63,6 +63,7 @@ export function textSign(text,background='#142841',color='#fff7d5',size=5){
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
   const item=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false}))
+  item.layers.set(1)
   item.scale.set(size*canvas.width/80,size,1)
   return item
 }
@@ -72,7 +73,7 @@ export function randomSource(seed){
 // Bucket static instances spatially so distant streets are frustum-culled together.
 // Remove an obstructing building or tree as a whole, preserving depth on the
 // rest of the street. This also keeps a rotating tour clear in portrait mode.
-function clearSight(material,sightLine){
+export function clearSight(material,sightLine){
   const compile=material.onBeforeCompile,previous=material.customProgramCacheKey()
   const mat=material.clone()
   mat.customProgramCacheKey=()=>previous+'-street'
@@ -134,8 +135,11 @@ export function batch(parent,geometry,material,span=480,range=700,occludes=false
       group.matrixAutoUpdate=false
       group.userData.range=range
       group.castShadow=occludes&&!material.isMeshBasicMaterial
-      group.receiveShadow=material.isMeshLambertMaterial
-      parent.add(group)
+      group.receiveShadow=!!(material.isMeshLambertMaterial||material.isMeshStandardMaterial||material.isMeshPhongMaterial)
+      if(material.userData.pavement||material.transparent)group.layers.set(1)
+      if(material.userData.pavement)group.layers.enable(2)
+      if(parent.userData.cells)parent.userData.cells.push(group)
+      else parent.add(group)
     }
     bins.clear()
   }

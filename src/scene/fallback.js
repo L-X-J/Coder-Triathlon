@@ -1,9 +1,11 @@
+import {chassis} from '../chassis.js'
+import {playerChassis} from '../physics.js'
 import {hasArrow,signalPost} from '../signals.js'
 import {roadMap} from '../map.js'
 import frontages from './fronts.json' with {type:'json'}
 import {places,blocks,dist,roads,signaled,light,signalClock,along} from '../world.js'
 import {destination} from '../economy.js'
-import {curbPoint,curbRadius,lanes,bikeCentre,divider,shoulder,roadHalf,stopLine,incoming,pointAt,solidStart,npcPose,playerPose} from '../lanes.js'
+import {curbPoint,curbRadius,bikeCentre,divider,shoulder,roadHalf,stopLine,incoming,pointAt,solidStart,npcPose,playerPose} from '../lanes.js'
 import {laneGuide,travelLine} from '../navigator.js'
 
 function streets(c,s,k){
@@ -19,17 +21,17 @@ function streets(c,s,k){
   c.lineCap='butt'
   for(const e of near)for(const dir of [-1,1]){
     const n=incoming(e,dir),stop=e.length-stopLine(n,e)
-    const until=n.edges.length>2?e.length-solidStart(e,n):e.length-24
-    line(e,dir,bikeCentre,7,'#346866',24,e.length-24)
-    line(e,dir,shoulder,.52,'#f4ecd8',24,e.length-24)
-    line(e,dir,.66,.61,'#ffc44f',24,e.length-24)
-    c.setLineDash([6,6])
-    line(e,dir,divider,.56,'#f4ecd8',24,until)
+    const until=n.edges.length>2?e.length-solidStart(e,n):e.length-roadHalf
+    line(e,dir,bikeCentre,2.94,'#346866',roadHalf,e.length-roadHalf)
+    line(e,dir,shoulder,.15,'#f4ecd8',roadHalf,e.length-roadHalf)
+    line(e,dir,.18,.14,'#ffc44f',roadHalf,e.length-roadHalf)
+    c.setLineDash([4,6])
+    line(e,dir,divider,.16,'#f4ecd8',roadHalf,until)
     c.setLineDash([])
     if(n.edges.length<3)continue
-    line(e,dir,divider,.62,'#f4ecd8',until,stop)
-    line(e,dir,13,25,'#f4ecd8',stop-.56,stop+.56)
-    for(let y=-23;y<24;y+=3.5)line(e,dir,y,1.6,'#bdbfc0',stop+4,stop+10)
+    line(e,dir,divider,.17,'#f4ecd8',until,stop)
+    line(e,dir,5.13,9.95,'#f4ecd8',stop-.21,stop+.21)
+    for(let y=-9.5;y<=9.5;y++)line(e,dir,y,.48,'#bdbfc0',stop+1.43,stop+4.97)
   }
   // Paint signals last so the opposite crosswalk cannot cover them.
   for(const e of near)for(const dir of [-1,1]){
@@ -37,21 +39,23 @@ function streets(c,s,k){
     if(!signaled(n))continue
     const {x,y,angle,reach}=signalPost(n,e)
     c.save();c.translate(x,y);c.rotate(angle+Math.PI/2)
-    c.strokeStyle='#132338';c.lineWidth=1
+    c.strokeStyle='#132338';c.lineWidth=.4
     c.beginPath();c.moveTo(0,0);c.lineTo(-reach,0);c.stroke()
     c.translate(-reach,0)
-    c.beginPath();c.arc(0,0,3.7,0,Math.PI*2)
+    c.beginPath();c.arc(0,0,1.25,0,Math.PI*2)
     c.fillStyle=light(n,signalClock(s)).h===e.h?'#50ff8b':'#ff4942';c.fill();c.stroke()
     if(s.vehicle===2&&hasArrow(n,e)){
-      c.font='bold 10px sans-serif';c.lineWidth=2.6
-      c.strokeText('➜',4,3.3);c.fillText('➜',4,3.3)
+      c.font='bold 3.8px sans-serif';c.lineWidth=.95
+      c.strokeText('➜',1.6,1.2);c.fillText('➜',1.6,1.2)
     }
     c.restore()
   }
 }
-function vehicle(c,p,bike,color,braking,main=false,helmet=true,parcel=false){
+function vehicle(c,p,bike,color,braking,main){
   c.save();c.translate(p.x,p.y);c.rotate(p.angle)
-  if(bike)c.scale(.644,.644)
+  const parcel=main?.vehicle===1,helmet=main?.helmet??true
+  const spec=main?playerChassis(main):chassis(bike?0:2)
+  c.scale(spec.half/(parcel?7:bike?6:7.35),spec.width/(parcel?2.65:bike?2.3:3.45))
   const w=bike?4.6:6.9,l=bike?12:14.7
   const box=(x,y,b,h,fill)=>{c.fillStyle=fill;c.fillRect(x,y,b,h)}
   box(-l/2-.4,-w/2+.7,l+.6,w,'#0c1828a8')
@@ -99,13 +103,13 @@ export function fallback(canvas){
   }
   const roofs=['#aa8571','#54606c','#d8b996','#7d99aa','#6d6c5b']
   const sites=frontages.map(([id,u,w,d,style])=>{
-    const e=roads[id],p=along(e,Math.abs(u),Math.sign(u)*(34.5+d/2))
+    const e=roads[id],p=along(e,Math.abs(u),Math.sign(u)*(16+d/2))
     return [p.x,p.y,w,d,Math.atan2(e.dy,e.dx)*180/Math.PI,roofs[style]]
   })
   const outlines=blocks.concat(sites)
   resize();addEventListener('resize',resize)
   function draw(s,t,move,d){
-    const p=playerPose(s),goal=destination(s),k=innerWidth>700?2.55:1.95
+    const p=playerPose(s),goal=destination(s),k=innerWidth>700?6.7:5.3
     const X=x=>(x-p.x)*k+innerWidth*.5,Y=y=>(y-p.y)*k+innerHeight*.5
     if(d)d.yaw=0
     roadMap(c,X,Y,k)
@@ -122,16 +126,16 @@ export function fallback(canvas){
     if(goal){
       c.beginPath()
       for(const u of laneGuide(s,d,goal))c.lineTo(u.x,u.y)
-      c.setLineDash([7,3]);c.lineWidth=1.75;c.strokeStyle='#6affd7';c.stroke();c.setLineDash([])
+      c.setLineDash([3,1]);c.lineWidth=.47;c.strokeStyle='#6affd7';c.stroke();c.setLineDash([])
       if(s.job?.k===2){
         const pad=curbPoint(s,goal,travelLine(s,d,goal))
         c.beginPath();c.arc(pad.x,pad.y,curbRadius,0,Math.PI*2)
-        c.strokeStyle='#ffc546';c.lineWidth=.85;c.stroke()
+        c.strokeStyle='#ffc546';c.lineWidth=.35;c.stroke()
       }
     }
     const paints=['#ffdd8b','#73a0d1','#d45444','#b7c3d8','#e5e2cd']
     for(const v of s.flow?.cars||[])vehicle(c,npcPose(v),v.lane===2,paints[v.id%paints.length],v.braking)
-    vehicle(c,p,s.vehicle!==2,['#ffb129','#398fe5','#16bfad'][s.vehicle],false,true,s.helmet,s.vehicle===1)
+    vehicle(c,p,s.vehicle!==2,['#ffb129','#398fe5','#16bfad'][s.vehicle],d?.braking,s)
     c.restore()
     for(const q of places){
       if(dist(p,q)>800)continue

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {box,mesh,drum,ring,bar,ball,bake,TAU,textSign} from './shapes.js'
 import {sights} from '../world.js'
+import {environment} from './materials.js'
 
 const gold=0xffbe58,ivory=0xffefd1,red=0xa24130,slate=0x244150,cyan=0x63afce,glass=0x30789d
 function surface(g,color,u,v,point){
@@ -18,39 +19,84 @@ function surface(g,color,u,v,point){
   mesh(g,geo,color)
 }
 export function pagoda(g,levels){
-  drum(g,0x718b68,0,8,0,47,78,16,14)
-  drum(g,0x909996,0,18,0,35,40,6,8)
-  drum(g,ivory,0,22,0,31,33,3,8)
+  const stone=0xbcad95,wood=0x672b1f,vermilion=0x993e27,copper=0xb87a3a
+  drum(g,0x657f50,0,7,0,46,81,18,36)
+  drum(g,0x867767,0,16.21,0,43,44,1.55,16)
+  drum(g,stone,0,17.07,0,42.88,43.1,.59,16)
+  drum(g,0x816550,0,19.52,0,33.1,34,5.38,8)
+  drum(g,0xd5c5ad,0,22.28,0,35.87,35.2,.65,8)
+  for(const [i,r] of [35.11,34.7,34.31].entries())drum(g,stone,0,22.67+i*.22,0,r,r+.28,.24,8)
+  // The front stair continues from the park path to the octagonal podium.
+  for(let i=0;i<16;i++)box(g,i%2?stone:0xb29f88,0,17.54+i*.345,43.2-i*.83,14,.53,.88)
+  for(const s of [-1,1]){
+    bar(g,stone,[s*7.18,17.56,43.7],[s*7.18,23.29,30.78],.53,4)
+    bar(g,ivory,[s*7.18,19.08,43.7],[s*7.18,24.81,30.78],.2,5)
+  }
+  for(let j=0;j<48;j++){
+    if(Math.abs(j-12)<=1)continue
+    const point=(k,y)=>[41.92*Math.cos(k*TAU/48),y,41.92*Math.sin(k*TAU/48)]
+    const [x,,z]=point(j,0)
+    box(g,stone,x,18.33,z,.48,2.22,.48,-j*TAU/48)
+    if(j!==10)for(const y of [17.99,19.02])bar(g,stone,point(j,y),point(j+1,y),.17,4)
+  }
   let summit=23
   for(let i=0;i<levels;i++){
-    const r=24-i*8/levels,y=summit
+    const r=24.4-i*7.4/levels,y=summit
     const h=levels>6?8:14
-    drum(g,red,0,y+h/2,0,r*.83,r*.86,h,8)
-    drum(g,0xffc985,0,y+1,0,r,r,2,8)
-    drum(g,slate,0,y+2.5,0,r*.87,r*.88,1,8)
+    const floor=i?2.46:0
+    drum(g,wood,0,y+h*.5,0,r*.73,r*.76,h,8)
+    drum(g,0x663522,0,y+.91+floor,0,r*1.012,r*.998,.78,8)
+    drum(g,0xc99156,0,y+1.4+floor,0,r*1.052,r*1.018,.35,8)
+    drum(g,0x453126,0,y+h-.71,0,r*.988,r*.94,1.16,8)
     for(let k=0;k<8;k++){
-      const a=TAU*k/8,b=a+TAU/8
+      const a=TAU*k/8,b=a+TAU/8,angle=Math.PI/2-(a+b)/2
       const at=(t,m)=>[m*(Math.cos(a)*(1-t)+Math.cos(b)*t),m*(Math.sin(a)*(1-t)+Math.sin(b)*t)]
-      const [x,z]=at(0,r*.955)
-      drum(g,0xd45731,x,y+h*.52,z,1,1,h,6)
-      for(const t of [.24,.5,.76]){
-        const [u,v]=at(t,r*.88)
-        box(g,0xffcc72,u,y+h*.6,v,r*.132,h*.46,1.4,Math.PI/2-(a+b)/2)
+      const point=(t,m,dy)=>{const [x,z]=at(t,r*m);return [x,y+dy,z]}
+      const [x,z]=at(0,r*.945)
+      drum(g,vermilion,x,y+h*.52,z,.72,.79,h,10)
+      drum(g,0xd4984f,x,y+h-2,z,.87,.87,.42,8)
+      // Each bay is recessed behind the outer columns. Dark mullions frame
+      // the bronze lattice and keep a strip of shadow under the gallery.
+      for(const t of [.19,.4,.6,.81]){
+        const [u,v]=at(t,r*.765),dy=y+(h+floor)*.5
+        box(g,0x452721,u,dy,v,r*.141,7.22,.58,angle)
+        box(g,0xad7846,u,dy,v,r*.112,6.71,.64,angle)
+        box(g,wood,u,dy,v,.17,6.77,.75,angle)
+        for(const y0 of [-1.54,1.6,2.48])box(g,wood,u,dy+y0,v,r*.132,.22,.74,angle)
       }
-      surface(g,k%2?slate:0x325769,8,4,(u,v)=>{
-        const [x,z]=at(u,r*(1.27-v*.57))
-        return [x,y+h+v*v*6+Math.pow(Math.abs(u-.5)*2,4)*(1-v)*3,z]
-      })
-      for(let m=0;m<6;m++){
-        const point=t=>{const [u,v]=at(t,r*1.27);return [u,y+h+Math.pow(Math.abs(t-.5)*2,4)*3,v]}
-        bar(g,gold,point(m/6),point((m+1)/6),.5,4)
+      for(const t of [0,.25,.5,.75]){
+        const [u,v]=at(t,r*.965)
+        if(t!==0)drum(g,vermilion,u,y+(h+floor)*.5,v,.32,.38,h-floor,8)
+        // Staggered corbels cantilever past the beam under the tiled roof.
+        for(let j=0;j<3;j++){
+          const [x,z]=at(t,r*(.982+j*.052))
+          box(g,j===1?0x31544f:0x9e5634,x,y+h-1.94+j*.57,z,1.04+j*.79,.54,1.52+j*.76,angle)
+        }
       }
+      for(const y0 of [1.87,3.32])bar(g,0xbc6940,point(0,1.02,floor+y0),point(1,1.02,floor+y0),.145,5)
+      for(let j=0;j<10;j++)bar(g,vermilion,point(j/10,1.02,floor+1.53),point(j/10,1.02,floor+3.45),j%5?.105:.21,4)
+      const roof=(u,v,offset=0)=>point(u,1.35-v*.63,h+offset+v*(.78+v*4.35)+Math.pow(Math.abs(u-.5)*2,5)*(1-v)*3.46)
+      surface(g,k%2?0x2c4249:0x344951,16,6,roof)
+      surface(g,0x4a2e25,16,1,(u,v)=>roof(u,0,-v*.74))
+      for(let j=0;j<10;j++)bar(g,0xbf8644,roof(j/10,0),roof((j+1)/10,0),.19,5)
+      for(let j=0;j<6;j++)bar(g,0x62604f,roof(0,j/6,.24),roof(0,(j+1)/6,.24),.45,5)
+      const [u,top,v]=roof(0,0)
+      drum(g,copper,u,top+.48,v,.12,.52,1.3,7)
+      bar(g,0x402a1b,[u,top,v],[u,top-2.25,v],.058,4)
+      drum(g,copper,u,top-2.28,v,.18,.46,.72,8)
     }
     summit+=h+3
   }
-  drum(g,0x234459,0,summit+6,0,1,14,11,8)
-  drum(g,gold,0,summit+18,0,.25,1.5,20)
-  for(let i=0;i<5;i++)drum(g,gold,0,summit+12+i*2,0,3.2-i*.4,3.5-i*.4,1.3)
+  // A separate octagonal hip roof, bronze lotus base and tapering finial.
+  drum(g,0x283d42,0,summit+6,0,1.7,14.3,10.6,8)
+  for(let i=0;i<8;i++){
+    const a=i*TAU/8
+    bar(g,0x6d654e,[Math.sin(a)*14,summit+1.34,Math.cos(a)*14],[0,summit+12.6,0],.36,6)
+  }
+  drum(g,copper,0,summit+18,0,.19,1.63,19.4,12)
+  drum(g,0x68432b,0,summit+11,0,3.6,4.6,1.36,16)
+  for(let i=0;i<7;i++)drum(g,0xd8a35f,0,summit+12.46+i*1.37,0,3.03-i*.34,3.36-i*.34,.79,20)
+  ball(g,0xd3a059,0,summit+24,0,.68,.98,.68,12)
 }
 function sun(g){
   for(let i=0;i<5;i++){
@@ -131,19 +177,44 @@ function gate(g){
   for(let i=0;i<6;i++)box(g,ivory,0,260+i*5,0,100,.9,37)
 }
 function theatre(g){
-  drum(g,0x698493,0,6,0,77,82,12,36)
-  ball(g,cyan,0,12,0,64,32,51,28)
-  for(let i=0;i<4;i++)ring(g,ivory,10+3*i,67-i,1,.82)
-  surface(g,0xe9f3f6,44,6,(u,v)=>{
+  // Terrace, glazed foyer and the folded silver crescent. Define both
+  // faces of the roof so its rim also has a silhouette from below.
+  for(let j=0;j<6;j++)drum(g,j%2?0xada8a0:0xd2c6b4,0,.5+j*.73,0,82-j,83-j,.85,80).scale.z=.91
+  drum(g,0x456478,0,9.6,0,72,69,10.9,80).scale.z=.86
+  ball(g,0x376175,0,12,0,65,33,53,72)
+  for(let j=0;j<5;j++)ring(g,0xbacbd1,5+j*2.45,69+j*.76,.32,.86)
+  for(let k=0;k<96;k++){
+    const a=k*TAU/96,x=Math.cos(a),z=Math.sin(a)*.86
+    bar(g,0xd6dcdc,[69*x,4.6,69*z],[72*x,15,72*z],.26,5)
+    const arch=t=>[x*65.1*Math.cos(t),12+33.1*Math.sin(t),z*61.8*Math.cos(t)]
+    for(let j=0;j<10;j++)bar(g,0xb5c8cd,arch(.135*j),arch(.135*(j+1)),.123,4)
+  }
+  for(let j=1;j<11;j++)ring(g,0x98b0bb,12+33*Math.sin(.128*j),65.2*Math.cos(.128*j),.143,53/65)
+  const shell=(u,v,offset=0)=>{
     const t=(u*.85-.425)*TAU
     const r=89-v*(18+Math.cos(t)*15)
-    return [r*Math.sin(t),35+Math.cos(t)*22+10*Math.sin(v*Math.PI),-r*.82*Math.cos(t)+v*12]
-  })
+    return [r*Math.sin(t),35+Math.cos(t)*22+10*Math.sin(v*Math.PI)+offset,-r*.82*Math.cos(t)+v*12]
+  }
+  surface(g,0xd4dee6,112,18,shell)
+  surface(g,0x536775,112,12,(u,v)=>shell(u,v,-1.8))
+  for(const side of [0,1])surface(g,0xaab8be,112,1,(u,v)=>shell(u,side,-1.8*v))
+  for(let j=0;j<=80;j++){
+    const t=j/80
+    for(let k=0;k<9;k++)bar(g,0x98a8b4,shell(t,k/9,.04),shell(t,(k+1)/9,.04),.123,4)
+    if(j%4)continue
+    const [x,,z]=shell(t,.46)
+    for(const side of [-1,1]){
+      bar(g,0xc8ced0,[x*.86,10,z*.86],shell(t+side*.023,.73,-1.38),.79,8)
+    }
+  }
 }
 function bridge(g){
   // A low single arch and stone balustrades, along the axis of Bai Causeway.
   const top=x=>1.2+6.5*(1-x*x/(62*62))
   const bottom=x=>Math.abs(x)<23?Math.sqrt(1-x*x/(23*23))*6-.6:-1
+  // The arch is a vault, not just two decorated faces. The reveal and
+  // underside also appear below the deck in the reflected view.
+  surface(g,0x746f64,48,2,(u,v)=>[23*Math.cos(u*Math.PI),6*Math.sin(u*Math.PI)-.6,17.6*v-8.8])
   for(const side of [-1,1]){
     surface(g,0xb9af95,96,2,(u,v)=>{
       const x=(u-.5)*124
@@ -155,16 +226,28 @@ function bridge(g){
     }
     for(let i=-60;i<=60;i+=5){
       box(g,0xe9e3cf,i,top(i)+1.42,8.1*side,.84,2.95,.84)
-      drum(g,ivory,i,top(i)+3.05,8.1*side,.4,.67,.55,5)
+      box(g,0xaca696,i,top(i)+.28,8.1*side,1.22,.51,1.09)
+      drum(g,ivory,i,top(i)+3.05,8.1*side,.4,.67,.55,8)
+      ball(g,0xd8cfbe,i,top(i)+3.34,8.1*side,.38,.43,.38,8)
       if(i===60)continue
+      for(const [dy,r,c] of [[-.21,.31,0x958d80],[.07,.17,0xd8cdb8]]){
+        bar(g,c,[i,top(i)+dy,side*8.87],[i+5,top(i+5)+dy,side*8.87],r,5)
+      }
+      for(const f of [1.5,3.5])box(g,0xbcb5a7,i+f,top(i+f)+1.64,8.1*side,.22,1.36,.24)
       for(const y of [1,2.32])bar(g,ivory,[i,top(i)+y,side*8.1],[i+5,top(i+5)+y,side*8.1],.32,4)
     }
   }
   surface(g,0xe3dac3,64,2,(u,v)=>[(u-.5)*124,top((u-.5)*124),(v-.5)*17.6])
   for(let i=-50;i<=50;i+=10){
-    const z=Math.sin(i*2)*5
-    drum(g,[red,cyan,0xc1b586,slate][Math.abs(i/10)%4],i,top(i)+1.55,z,.62,.71,2.4,6)
-    drum(g,0x413234,i,top(i)+3,z,.48,.51,.73,6)
+    const z=Math.sin(i*2)*5,y=top(i)
+    const coat=[red,cyan,0xc1b586,slate][Math.abs(i/10)%4]
+    for(const side of [-1,1]){
+      bar(g,0x28333c,[i,y+1.07,z+side*.14],[i+side*.27,y,z+side*.13],.132,5)
+      bar(g,coat,[i,y+1.72,z+side*.32],[i-side*.29,y+1,z+side*.41],.115,5)
+    }
+    drum(g,coat,i,y+1.37,z,.42,.345,.96,7)
+    ball(g,0xc6906d,i,y+2.1,z,.265,.325,.267,8)
+    ball(g,0x382b28,i,y+2.23,z,.274,.229,.274,8)
   }
 }
 function spire(g){
@@ -265,6 +348,121 @@ const plans=[
   [spire,89,147,50,-.2,.18],
   [tower,236,400,100,.85,.23]
 ]
+// Local coordinates keep the stone courses horizontal around the arch.
+function masonry(shader,maps){
+  shader.uniforms.wallStone=maps.plaster
+  shader.uniforms.turf=maps.grass
+  const coords='varying vec3 localSite;\n'
+  shader.vertexShader=coords+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalSite=position;')
+  shader.fragmentShader=coords+'uniform sampler2D wallStone,turf;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    #include <color_fragment>
+    vec3 p=localSite;
+    vec2 wall=abs(normalize(cross(dFdx(p),dFdy(p))).y)>.48?p.xz:vec2(p.x+p.z*.64,p.y);
+    float stain=texture2D(wallStone,wall*.088).g;
+    diffuseColor.rgb*=clamp(.78+1.3*stain,.68,1.26);
+    #ifdef BRIDGE
+      float side=step(8.77,abs(p.z));
+      vec2 block=mix(vec2(p.x*.76,p.z*1.16),vec2(p.x*.54,p.y*1.27),side);
+      block.x+=.5*mod(floor(block.y),2.);
+      vec2 gap=abs(fract(block)-.5);
+      float line=smoothstep(.43,.497,max(gap.x,gap.y));
+      float deck=step(1.2,p.y)*step(abs(p.z),8.77)*step(p.y,7.71-.00169*p.x*p.x);
+      float fade=1.-smoothstep(.16,.63,length(fwidth(block)));
+      diffuseColor.rgb*=(1.-.36*line*fade*max(side,deck))*(.37+.63*smoothstep(-1.,2.6,p.y));
+      diffuseColor.rgb*=1.-deck*.21*smoothstep(6.,8.6,abs(p.z));
+    #else
+      if(vColor.g>vColor.r*1.26&&p.y<16.1){
+        diffuseColor.rgb*=vec3(.39,.48,.33)+texture2D(turf,p.xz*.052).rgb*1.65;
+      }
+      if(vColor.b>vColor.r*1.48){
+        float angle=atan(p.x,p.z);
+        float ribs=sin(angle*158.)*(1.-smoothstep(.009,.026,fwidth(angle)));
+        float tile=cos(length(p.xz)*6.13)*(1.-smoothstep(.1,.55,length(fwidth(p.xz))));
+        diffuseColor.rgb*=1.14+.3*ribs+.16*tile;
+      }
+    #endif`)
+}
+// Metallic cladding, fire-glazed tile and glass share a geometry buffer.
+// The original material colour of each baked part selects its finish.
+function landmarkMaterial(scene,i,night){
+  const data=scene.userData,heritage=[0,5,6,7,8].includes(i)
+  const mat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.82})
+  const stone=heritage&&data.maps.plaster&&data.maps.grass
+  mat.customProgramCacheKey=()=>i===1?'gold-sphere':heritage?'historic-'+(i===6):'glazed'
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.eveningLights=night
+    if(stone)masonry(shader,data.maps)
+    if(!heritage){
+      environment(shader,data)
+      shader.vertexShader='varying vec3 venue;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        venue=position;`)
+      shader.fragmentShader='varying vec3 venue;\n'+shader.fragmentShader.replace('#include <metalnessmap_fragment>',`
+        #include <metalnessmap_fragment>
+        float gold=0.;
+        #ifdef GOLD_DOME
+          gold=step(20.55,venue.y)*step(length(venue-vec3(0.,53.,0.)),48.61);
+        #endif
+        float glass=step(vColor.r*1.49,vColor.b)*(1.-gold);
+        float polished=max(gold,glass);
+        roughnessFactor=mix(roughnessFactor,.25,polished);
+        metalnessFactor=gold*.67+glass*.17;
+      `).replace('#include <opaque_fragment>',`
+        if(polished>.0){
+          vec3 eye=normalize(vViewPosition);
+          vec3 ray=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
+          float rim=pow(1.-max(0.,dot(eye,normal)),4.);
+          vec2 panel=floor(vec2(atan(venue.x,venue.z)*15.28,venue.y*.41));
+          float seed=fract(sin(dot(panel,vec2(5.318,7.171)))*1241.);
+          ray.y+=(seed-.5)*.034;
+          vec3 reflected=reflectStreet(normalize(ray),.94+seed*.6);
+          vec3 tint=mix(vec3(.44,.72,.88),vec3(1.37,.89,.36),gold);
+          outgoingLight=mix(outgoingLight,reflected*tint,.36+.23*gold+.27*rim);
+          #ifdef GOLD_DOME
+            // The floodlights follow the mullions. Between them the dark
+            // glass must still pick up the skyline, including at night.
+            vec3 sphere=normalize(venue-vec3(0.,53.,0.));
+            vec2 grid=vec2(atan(sphere.x,sphere.z)*9.5493,asin(clamp(sphere.y,-1.,1.))/.151);
+            vec2 aa=clamp(fwidth(grid),.005,.22);
+            vec2 seam=1.-smoothstep(vec2(.013),.025+aa,abs(fract(grid+.5)-.5));
+            float frame=max(seam.x,seam.y);
+            float uplight=pow(1.-smoothstep(-.76,.56,sphere.y),1.84);
+            float grazing=pow(1.-abs(dot(eye,normal)),2.);
+            vec3 lamp=vec3(1.,.361,.045);
+            vec3 bronze=vec3(.047,.016,.005)+lamp*(.042+uplight*.41+grazing*.092);
+            vec3 glazing=bronze*(.5+seed*.61)+reflected*tint*.69;
+            vec3 ribs=lamp*(.39+.43*uplight+.22*grazing);
+            outgoingLight=mix(outgoingLight,mix(glazing,ribs,frame),gold*eveningLights);
+          #endif
+        }
+        #include <opaque_fragment>`)
+    }else{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <metalnessmap_fragment>',`
+        #include <metalnessmap_fragment>
+        float brass=step(.34,vColor.r)*step(vColor.b*2.,vColor.g)*step(vColor.g*1.21,vColor.r);
+        float tile=step(vColor.r*1.48,vColor.b);
+        metalnessFactor=brass*.37;
+        roughnessFactor-=.43*brass+.36*tile;`)
+    }
+    shader.fragmentShader='uniform float eveningLights;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+      #include <emissivemap_fragment>
+      vec3 tint=mix(vec3(.22,.43,.72),vec3(1.,.59,.23),smoothstep(.29,.71,vColor.r-vColor.b+.31));
+      #ifdef GOLD_DOME
+        float strip=1.-smoothstep(.014,.063,abs(fract(venue.y*.25+.5)-.5));
+        totalEmissiveRadiance+=eveningLights*(vColor.rgb*.061+tint*(.042+strip*.53));
+      #else
+        totalEmissiveRadiance+=eveningLights*(vColor.rgb*.27+tint*max(.03,vColor.g)*.49);
+      #endif
+      #ifdef PAGODA
+        float pane=1.-smoothstep(.01,.05,length(vColor.rgb-vec3(.418,.188,.061)));
+        totalEmissiveRadiance+=eveningLights*pane*vec3(1.48,.71,.16);
+      #endif`)
+  }
+  if(stone)mat.defines[i===6?'BRIDGE':'PAGODA']=1
+  if(i===1)mat.defines.GOLD_DOME=1
+  return mat
+}
+
 export function landmarks(scene,night){
   return sights.map((p,i)=>{
     const [build,height,radius,width,start=.45,pitch=.25]=plans[i]
@@ -272,40 +470,7 @@ export function landmarks(scene,night){
     build(group)
     const m=bake(group)
     m.castShadow=m.receiveShadow=true
-    if(i===1)m.material=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:46,specular:0xb58841})
-    // Uplighting keeps architectural details legible at dusk.
-    m.material.onBeforeCompile=shader=>{
-      shader.uniforms.eveningLights=night
-      if(i===1){
-        shader.vertexShader='varying vec3 dome;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-          #include <begin_vertex>
-          dome=position-vec3(0.,53.,0.);
-        `)
-        shader.fragmentShader='varying vec3 dome;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
-          if(dome.y>-32.45&&length(dome)<48.4){
-            vec3 R=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
-            float t=atan(R.x,R.z);
-            vec2 g=vec2(t*11.,R.y*27.);
-            float buildings=.035+.31*fract(71.1*sin(floor(t*13.)+.37));
-            float windows=step(.4,fract(g.x))*step(.31,fract(g.y));
-            float high=smoothstep(buildings-.026,buildings+.04,R.y);
-            float panel=fract(sin(dot(floor(vec2(atan(dome.x,dome.z)*9.55,dome.y*.151)),vec2(7.51,17.89)))*253.17);
-            vec3 sky=mix(vec3(1.,.89,.64),vec3(.62,.51,.38),smoothstep(.12,.84,R.y));
-            vec3 facade=vec3(.29,.195,.094)+windows*vec3(.16,.106,.041);
-            vec3 reflection=mix(facade,sky,high);
-            vec3 sun=mix(outgoingLight,reflection*vec3(1.,.77,.41),.58)+vec3(.079,.044,.02)*panel;
-            sun+=.27*exp(-pow(abs(R.y-.015)*6.,2.))*vec3(1.,.78,.45);
-            vec3 glow=vec3(1.,.45,.06)*(.41+.46*panel+.27*high);
-            outgoingLight=mix(sun,glow,eveningLights);
-          }
-          #include <opaque_fragment>`)
-      }
-      shader.fragmentShader='uniform float eveningLights;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
-        #include <emissivemap_fragment>
-        vec3 tint=mix(vec3(.22,.43,.72),vec3(1.,.59,.23),smoothstep(.29,.71,vColor.r-vColor.b+.31));
-        totalEmissiveRadiance+=eveningLights*(vColor.rgb*.31+tint*max(.03,vColor.g)*.51);
-      `)
-    }
+    m.material=landmarkMaterial(scene,i,night)
     const {x,y}=p.site
     m.position.set(x,0,y)
     if(i===4)m.rotation.y=.88

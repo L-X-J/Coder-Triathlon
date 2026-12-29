@@ -1,8 +1,9 @@
 import * as T from 'three'
 import {bevel,enamel} from './motors.js'
 import {ball,bar,box,drum,bake,mesh} from './shapes.js'
-import {bikeWheels,bikeRim,bikeTube} from '../chassis.js'
-import {trike,trikeDetails,trikeWheels} from './trike.js'
+import {bikeWheels,trikeWheels,bikeRim,bikeTube,bikeScale,trikeScale} from '../chassis.js'
+import {trike,trikeDetails} from './trike.js'
+import {deliveryBike} from './garage.js'
 import {rollWheels} from './wheels.js'
 import {courier} from './courier.js'
 
@@ -99,19 +100,23 @@ function label(){
   sign.position.set(-5.263,4.896,0);sign.rotation.y=-Math.PI/2
   return sign
 }
-export function scooter(parcel=false,helmet=true,night=null){
+export function scooter(parcel=false,helmet=true,lighting=null){
   const c=parcel?0x3183dc:0xffac09
   const g=new T.Group()
-  const size=parcel?.587:.68
+  const size=parcel?trikeScale:bikeScale
+  const rider=lighting?new T.Group():g
+  courier(rider,c,parcel,helmet)
+  if(lighting&&!parcel&&lighting.garage?.bike){
+    const imported=deliveryBike(lighting,bake(rider),label())
+    if(imported)return imported
+  }
   if(parcel)trike(g)
   else{runningGear(g,c);cargo(g,c)}
-  const rider=night?new T.Group():g
-  courier(rider,c,parcel,helmet)
   const wheels=[]
   const positions=parcel?trikeWheels:bikeWheels
   const wheelbase=positions[0][0]-positions[1][0]
   for(const [x,z] of positions){
-    if(!night){wheel(g,x,z);continue}
+    if(!lighting){wheel(g,x,z);continue}
     const tyre=new T.Group()
     wheel(tyre,0,0)
     tyre.position.y=-1.38
@@ -119,14 +124,14 @@ export function scooter(parcel=false,helmet=true,night=null){
     axle.position.set(x,1.38,z)
     wheels.push(axle)
   }
-  if(!night&&!parcel)for(const s of [-1,1])box(g,dark,-5.253,4.855+s*.301,0,.08,.796,.22).rotation.x=s*.747
+  if(!lighting&&!parcel)for(const s of [-1,1])box(g,dark,-5.253,4.855+s*.301,0,.08,.796,.22).rotation.x=s*.747
   const model=bake(g)
-  if(night){
-    model.material=enamel(night,.068)
+  if(lighting){
+    model.material=enamel(lighting,.09)
     const brake=new T.Group()
     model.userData.rider=bake(rider)
     model.add(model.userData.rider,...wheels,brake)
-    if(parcel)trikeDetails(model,brake)
+    if(parcel)trikeDetails(model,brake,lighting)
     else{
       model.add(label())
       bevel(brake,0xff432b,-4.898,2.377,0,.078,.261,1.015,.038)
@@ -134,14 +139,15 @@ export function scooter(parcel=false,helmet=true,night=null){
     const light=new T.MeshBasicMaterial({color:0xff432b})
     for(const lamp of brake.children)lamp.material=light
     model.userData.animate=(v,braking,travel,curvature)=>{
-      brake.visible=braking||v<.15
+      brake.visible=braking||Math.abs(v)<.15
       rollWheels(wheels,model.scale,bikeRim+bikeTube,wheelbase,travel,curvature)
-      const angle=T.MathUtils.clamp(v*v*curvature/2.8,-1,1)
-      model.rotation.x=T.MathUtils.lerp(model.rotation.x,angle*(parcel?.027:.107),.2)
+      const angle=Math.atan(v*v*curvature/9.80665)
+      model.rotation.x=T.MathUtils.lerp(model.rotation.x,angle*(parcel?.09:1),.2)
     }
   }
   // Centre the longer chassis on the existing wide collision rectangle.
   if(parcel)model.position.x=2.27*size
+  if(lighting)model.position.y=-.027
   model.scale.setScalar(size)
   return model
 }

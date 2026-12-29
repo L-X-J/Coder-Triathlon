@@ -46,7 +46,7 @@ export function future(s){
   return (left?left+' 天后':'今晚')+'扣'+b[1]+' '+cash(b[2])
 }
 export function fresh(config){
-  const s={config:{rate:rateDefault,noCar:false,...config},version:3,
+  const s={config:{rate:rateDefault,noCar:false,...config},version:4,
     leases:{},hail:newMarket(480),fatigue:0,lastMeal:480,lastIncident:[-1,-1,-1],courseStart:null,lane:1,crashes:0,tickets:[],redEntry:null,stop:null,helmet:true,helmetAt:100,wrong:false,ridden:0,wrongMetres:0,lastStory:[-1,-1,-1],study:0,day:1,minute:480,player:spawn(),balance:config.money,energy:100,
     score:90,license:12,family:75,apps:0,skills:[0,0,0],weather:'晴',vehicle:1,income:0,out:0,
     done:0,total:0,traffic:0,log:[],orders:[],job:null,waypoint:null,code:false,meals:0,breaks:0,applied:false,
@@ -160,7 +160,7 @@ export function accept(s,k){
 
 function switchVehicle(s,k){
   if(s.vehicle===k)return
-  Object.assign(s,{vehicle:k,redEntry:null,wrong:false,wrongMetres:0,lane:1,lateral:null,pass:null,turn:null,finedNode:null,contact:null})
+  Object.assign(s,{vehicle:k,free:null,redEntry:null,wrong:false,wrongMetres:0,lane:1,lateral:null,pass:null,turn:null,finedNode:null,contact:null})
   placeVehicle(s)
 }
 export function chooseVehicle(s,k){
@@ -376,7 +376,7 @@ export function nextDay(s){
   const energy=s.summary?.energy??nextEnergy(s,100)
   Object.assign(s,{day:s.day+1,minute:480,income:0,out:0,log:[],done:0,record:null,summary:null,
     weather:choose(['晴','晴','阴','雨','雨']),meals:0,breaks:0,applied:false,visit:[],ended:null,
-    player:spawn(),vehicle:1,hail:newMarket(480),firstRental:null,lastMeal:480,fatigue:0,energy,wrong:false,wrongMetres:0,redEntry:null,lane:1,lateral:null,pass:null,turn:null,
+    player:spawn(),vehicle:1,free:null,hail:newMarket(480),firstRental:null,lastMeal:480,fatigue:0,energy,wrong:false,wrongMetres:0,redEntry:null,lane:1,lateral:null,pass:null,turn:null,
     flow:null,finedNode:null,contact:null})
   startDrivingDay(s)
   dispatch(s)

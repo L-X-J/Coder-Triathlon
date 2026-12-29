@@ -1,9 +1,9 @@
 import * as T from 'three'
 import {bevel} from './motors.js'
+import {environment} from './materials.js'
 import {box,bar,drum,mesh} from './shapes.js'
 
 const white=0xf4f7ef,trim=0xb5c4c9,ink=0x243449,red=0xdc3339,blue=0x1264ba
-export const trikeWheels=[[3.43,0],[-5.96,-2.25],[-5.96,2.25]]
 
 // Open-sided cab and a separate lockable box. Coordinates share the
 // seated rider's hand, foot and wheel positions with the delivery bike.
@@ -49,7 +49,33 @@ export function trike(g){
     bar(g,trim,[-8.59,9.17,z*.9],[-2.11,9.17,z*.9],.072)
     box(g,white,-9.08,5.88,side*1.43,.105,5.52,2.71)
     box(g,red,-9.15,6.74,side*1.43,.04,.21,2.7)
-    for(const y of [4.02,7.91])box(g,ink,-9.18,y,side*2.54,.1,.2,.59)
+    // Extruded door gaskets, locking bars and bolted hinge leaves.
+    for(const x of [-8.95,-1.89])for(const y of [3.32,8.51]){
+      box(g,trim,x,y,z,.29,.375,.145)
+      bar(g,ink,[x,y,z],[x,y,z+side*.088],.045)
+    }
+    for(let j=0;j<14;j++){
+      const x=-8.68+j*.508
+      box(g,0xd1d8d8,x,3.702,z,.051,1.07,.043)
+      box(g,0xd1d8d8,x,7.838,z,.051,1.596,.043)
+    }
+    bar(g,ink,[-9.146,3.22,side*.11],[-9.146,8.57,side*.11],.023)
+    bar(g,trim,[-9.207,3.76,side*.495],[-9.207,6.475,side*.495],.048)
+    for(const y of [3.79,5.66,6.426]){
+      bevel(g,ink,-9.18,y,side*.495,.114,.138,.313,.021)
+      box(g,trim,-9.256,y,side*.495,.049,.081,.272)
+    }
+    for(const y of [4.02,7.91]){
+      bevel(g,0x566275,-9.175,y,side*2.54,.092,.229,.59,.042)
+      bar(g,trim,[-9.203,y-.146,side*2.741],[-9.203,y+.146,side*2.741],.062)
+      for(const z of [2.324,2.486])bar(g,trim,[-9.24,y,side*z],[-9.19,y,side*z],.041,6)
+    }
+    for(let i=0;i<4;i++){
+      box(g,i%2?0xd7e1e1:red,-2.339-i*.627,3.425,z,.616,.147,.088)
+      box(g,i%2?red:0xd7e1e1,-8.443+i*.627,3.425,z,.616,.147,.088)
+    }
+    bevel(g,ink,-5.96,2.881,z*.877,3.208,.182,.917,.08)
+    for(let j=0;j<3;j++)box(g,0x626c7a,-7.478,1.773+.13*j,side*2.20,.049,.051,.78)
     box(g,ink,-9.11,2.58,side*2.12,.24,.68,1.43)
     box(g,0xffa637,-9.26,2.58,side*2.57,.1,.43,.3)
     box(g,red,-9.26,2.58,side*1.95,.1,.43,.78)
@@ -71,8 +97,15 @@ function lettering(text,color){
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
   return new T.MeshBasicMaterial({map,transparent:true})
 }
-export function trikeDetails(model,brake){
-  const glass=new T.MeshPhongMaterial({color:0x79c1d2,transparent:true,opacity:.3,side:T.DoubleSide,depthWrite:false})
+export function trikeDetails(model,brake,lighting){
+  const glass=new T.MeshStandardMaterial({color:0x426075,roughness:.13,transparent:true,opacity:.32,side:T.DoubleSide,depthWrite:false,forceSinglePass:true})
+  if(!lighting.software)glass.onBeforeCompile=shader=>{
+    environment(shader,lighting)
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+      outgoingLight=mix(outgoingLight,reflectStreet(ray,.64),.52);
+      #include <opaque_fragment>`)
+  }
   mesh(model,new T.PlaneGeometry(4.55,4.4),glass,3.24,7.88,0).rotation.set(0,Math.PI/2,.33,'ZYX')
   const decal=lettering('钱塘速运','#1255ad')
   mesh(model,new T.PlaneGeometry(1.67,.58),lettering('HZ 035','#fff'),-9.29,2.61,0).rotation.y=-Math.PI/2

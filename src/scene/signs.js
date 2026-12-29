@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {box,bake} from './shapes.js'
-import {approach,pointAt,solidStart} from '../lanes.js'
+import {approach,divider,pointAt,solidStart} from '../lanes.js'
 
 // The two posted prohibitions are in addition to the road arrows. Draw each
 // board once and reuse the same texture on the approach the driver sees.
@@ -40,13 +40,14 @@ export function laneBoard(scene){
   group.add(face)
   box(group,0x4c5f68,18.2,8.3,0,.69,16.6,.69)
   box(group,0x4c5f68,4.5,15,0,28.1,.62,.68)
+  group.scale.setScalar(.39)
   scene.add(group)
   return (s,hidden)=>{
     const {e,n,dir,distance}=approach(s)
     const gap=Math.min(e.length-29,solidStart(e,n)+24)
     group.visible=!hidden&&s.vehicle===2&&n.edges.length>=3&&distance>gap-24&&distance<gap+310
     if(!group.visible)return
-    const p=pointAt(e,dir,e.length-gap,9.4)
+    const p=pointAt(e,dir,e.length-gap,divider)
     group.position.set(p.x,.22,p.y)
     group.rotation.y=Math.atan2(-dir*e.dx,-dir*e.dy)
   }
@@ -86,6 +87,7 @@ export function makeSignals(scene){
   const pole=bake(post)
   return Array.from({length:36},()=>{
     const group=new T.Group()
+    group.scale.setScalar(.39)
     group.add(pole.clone())
     const arm=box(group,0x3b4a56,0,16.43,0,1,.55,.61)
     const back=box(group,0x34414b,0,14.85,0,1,3.42,.8)
@@ -94,6 +96,7 @@ export function makeSignals(scene){
     group.add(face)
     scene.add(group)
     return {group,update(go,arrow,{x,y,angle,reach}){
+      reach/=group.scale.x
       group.position.set(x,.2,y)
       group.rotation.y=-angle-Math.PI/2
       arm.position.x=-reach/2

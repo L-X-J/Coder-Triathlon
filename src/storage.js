@@ -1,3 +1,5 @@
+import {validFree} from './free-drive.js'
+import {lanes,makeTurn,passingSide} from './lanes.js'
 import {validEntry} from './red-light.js'
 import {validFlow,validTurn} from './flow.js'
 import {validLicence} from './licence.js'
@@ -77,6 +79,21 @@ function addFleet(s){
   }else if(s.vehicle===0)s.vehicle=1
   if(!s.job&&!s.record&&!s.stop&&!s.summary)dispatch(s)
 }
+// Only the cross-section changed. Preserve longitudinal positions, vehicle
+// identities, active contracts and tickets. Incomplete evidence references
+// the former stop line and cannot be joined to a new observation.
+function metricRoads(s){
+  const side=x=>Math.sign(x)*(
+    Math.abs(x)<9.4?lanes[0]:Math.abs(x)<18.5?lanes[1]:Math.abs(x)<21?passingSide:lanes[2])
+  function convert(t){
+    if(!t||!validTurn(t))return null
+    return makeTurn(roads[t.from],nodes[t.node],roads[t.to],side(t.side),side(t.exit))
+  }
+  s.version=4
+  s.turn=convert(s.turn)
+  s.redEntry=null
+  if(validFlow(s.flow)&&s.flow)for(const v of s.flow.cars)v.turn=convert(v.turn)
+}
 function validShift(s){
   const h=s.hail,j=s.job
   return Number.isInteger(s.day)&&s.day>=1&&Number.isFinite(s.lastMeal)&&
@@ -98,8 +115,9 @@ export function read(){
     const s=data.version===undefined?migrate(data):data
     restoreFork(s)
     if(s.version===2)addFleet(s)
+    if(s.version===3)metricRoads(s)
     const order=o=>[0,1,2].includes(o.k)&&o.points.length>=2&&o.points.every(id=>!!places[id])
-    if(s.version!==3||!validFleet(s)||!validShift(s)||!validLicence(s)||!validOrigin(s.origin)||!validFood(s)||!validParcels(s.job)||
+    if(s.version!==4||!validFleet(s)||!validShift(s)||!validLicence(s)||!validOrigin(s.origin)||!validFood(s)||!validParcels(s.job)||
       (s.origin?.step&&(s.day!==1||s.job||s.stop||s.summary||s.ended||s.record))||
       !rates.includes(s.config.rate)||!Number.isFinite(s.player.angle)||
       !onRoad(s.player)||!modes[s.config.level]||!Number.isFinite(s.balance)||
@@ -121,6 +139,7 @@ export function read(){
       ![0,1].includes(s.lateral.from)||!(s.lateral.progress>=0&&s.lateral.progress<=1)))s.lateral=null
     if(s.pass&&(s.vehicle===2||s.wrong||s.turn||!Number.isFinite(s.pass.at)||!Number.isInteger(s.pass.target)||
       !Number.isFinite(s.pass.progress)||s.pass.progress<0||s.pass.progress>1))s.pass=null
+    if(s.free&&!validFree(s))s.free=null
     if(!s.orders[2].fare&&!s.job&&!s.summary&&!s.stop){
       const refreshed={...s}
       dispatch(refreshed)

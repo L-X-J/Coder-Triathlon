@@ -31,7 +31,8 @@ export function hud(is3D){
 }
 export function controls(){
   return `<div id="stick"><i>▲</i><i>▶</i><i>▼</i><i>◀</i><b id="nub"></b></div>
-    <div class="glass shortcut"><kbd>WASD</kbd> 驾驶 <kbd>C</kbd> 镜头 <kbd>M</kbd> 地图 <kbd>Esc</kbd> 暂停</div>
+    <div class="glass shortcut"><kbd>WASD</kbd> 驾驶 <kbd>C</kbd> 镜头 <kbd>F</kbd> 切换驾驶 <kbd>M</kbd> 地图</div>
+    <div class="glass laneSwitch" id="pedals" hidden><button id="brake">刹车 <kbd>Shift</kbd></button></div>
     <div class="glass laneSwitch" id="lanes" hidden>
       <button data-act="shift-0" id="inner" aria-label="从左侧超车"><span>↖</span>超车 <kbd>Q</kbd></button>
       <button data-act="shift-1" id="outer" aria-label="安全靠右"><span>↘</span>靠右 <kbd>R</kbd></button>
@@ -55,12 +56,13 @@ export function updateHud(s,d,t){
   el('vitals').classList.toggle('hungry',hungry(s)||s.energy<=20)
   set('area',nearest(p).name||district(p))
   if(el('camera'))set('camera',s.camera==='first'?'第一人称':s.camera==='sky'?'2.5D 俯视':'3D 跟车')
-  set('driver',s.wrong?'<span class="red">逆行中</span>':s.vehicle!==2&&!s.helmet?'<span class="red">没戴盔</span>':s.vehicle===2?'驾驶 · '+s.license+'分':'驾驶')
+  set('driver',s.wrong?'<span class="red">逆行中</span>':s.vehicle!==2&&!s.helmet?'<span class="red">没戴盔</span>':s.free?'自由驾驶':s.vehicle===2?'驾驶 · '+s.license+'分':'驾驶')
   const car=s.vehicle===2
-  el('lanes').hidden=car||s.wrong
+  el('lanes').hidden=!!s.free||car||s.wrong
+  el('pedals').hidden=!s.free
   el('inner').setAttribute('aria-pressed',String(!!s.pass))
   el('outer').setAttribute('aria-pressed',String(!s.pass))
-  set('speed','<b>'+Math.round(d.kmh)+'</b> km/h <span>'+s.config.rate+'× ▾</span>')
+  set('speed','<b>'+(d.velocity<0?'R ':'')+Math.round(d.kmh)+'</b> km/h <span>'+s.config.rate+'× ▾</span>')
   const task=j?.parcels?parcelTask(j):j?(j.step&&j.step<j.points.length-1&&j.k===2?'接朋友':(nextPickup(j)?pickup:delivery)[j.k]):target?(stops[s.waypoint]||(target.kind==='sight'?'观景':'附近单')):'平台派单'
   const due=j?earliestDue(j)-s.minute:0
   const remain=Math.sign(due)*Math.ceil(Math.abs(due))
@@ -73,11 +75,13 @@ export function updateHud(s,d,t){
   el('mission').classList.toggle('multi',!!count)
   set('mission',target&&!offer?`<strong>${icon(j?jobIcons[j.k]:'pin')} ${count}${task} · ${target.name}</strong><small>${at?'已到达':metres(length(line))}　${j?`<span class="${remain<8?'red':''}">${remain<0?'超时 '+(-remain):(count?'最早 ':'剩余 ')+remain} 分钟</span>`:'自由探索'}</small>`:
     `<strong>${icon('phone')} ${s.minute>=HOURS?'准备收工':orderText}</strong><small>${offer?'快车 '+cash(s.orders[2].fee)+' · '+(s.hail.until>s.minute?'剩 '+Math.ceil(s.hail.until-s.minute)+' 分钟':'引导单'):wait?'原地难等 · 空驶 '+cash(s.hail.cost):'今日 '+cash(gain(s))+' / '+cash(daily(s.config))}</small>`)
-  const parked=at&&droppingOff(s)
+  const stopping=at&&(s.free||j?.k===2)&&(d.velocity||d.moved)
+  const parked=stopping||at&&droppingOff(s)
   el('action').disabled=parked
   const act=parked?'':offer?'orders':target?(at?'interact':j?'orders':'map'):visit>=0?'visit-'+visit:'orders'
   el('action').dataset.act=act
-  set('action',parked?'停稳送达 '+Math.max(.1,dropoffSeconds-d.dwell).toFixed(1)+' s':(offer?'查看快车':target?(at?task:j?'行程':'地图'):visit>=0?(stops[visit]||(destinations[visit].kind==='sight'?'观景':'附近单')):'接单')+'<kbd>E</kbd>')
+  const prompt=stopping?'请刹车停稳':'停稳送达 '+Math.max(.1,dropoffSeconds-d.dwell).toFixed(1)+' s'
+  set('action',parked?prompt:(offer?'查看快车':target?(at?task:j?'行程':'地图'):visit>=0?(stops[visit]||(destinations[visit].kind==='sight'?'观景':'附近单')):'接单')+'<kbd>E</kbd>')
   const smart=hasAssist(s)
   const browse=visit>=0&&visit<spots.length||offer
   el('assist').dataset.act=target?smart?'auto':'driver':wait?'cruise':browse?'orders':'end'
@@ -93,7 +97,7 @@ export function updateHud(s,d,t){
   const solid=s.vehicle===2&&!s.wrong&&inSolid(e,n,gap)
   const parking=s.wrong?'先结束逆行':s.lateral?'等变道完成':s.lane===0?(solid?'过实线后绕回外道':'向右并入外道 →'):'外道黄圈内停稳'
   const guide=curb&&!at&&cue?.turn!=='掉头'?'<div class="glass guide">'+parking+'</div>':cue?`<div class="glass guide">${cue.metres?metres(cue.metres)+'　':''}${cue.turn}${cue.road?' · '+cue.road:''}${direction?'　<span class="'+(must?'goldtext':'green')+'">'+direction+'</span>':''}</div>`:''
-  const reasons={queue:'跟车排队',exit:'出口有车，等候通行',yield:'路口让行',merge:'等待并线',impact:'碰撞停车',backing:'退让中，等前车通过'}
+  const reasons={curb:'碰到路沿，反向驶出',queue:'跟车排队',exit:'出口有车，等候通行',yield:'路口让行',merge:'等待并线',impact:'碰撞停车',backing:'退让中，等前车通过'}
   const state=d.recovered>0?'已退到路口前，重新通行':reasons[d.reason]||
     (s.pass?s.pass.returning?'等空位靠右':'超车中':d.reroute>0?'已重新规划':s.lateral?'变道中':solid?'实线禁变道':car&&!s.wrong&&!s.turn?(s.lane?'外道 ↑ ↱':'内道 ↰ ↑'):'')
   let status=''
@@ -125,11 +129,18 @@ const views=[
   ['宝石山','一座细瘦的塔，跟南岸的雷峰塔隔湖相望。'],
   ['京杭大运河','沿着运河看过去，环球中心的尖顶特别好认。']
 ]
-export function tourPanel(s,i,fromTitle=false,hour=null){
+export const tourPresets=[
+  {label:'白天',sky:{minute:540,weather:'晴'}},
+  {label:'黄昏',sky:{minute:1070,weather:'晴'}},
+  {label:'夜景',sky:{minute:1260,weather:'晴'}},
+  {label:'阴天',sky:{minute:780,weather:'阴'}},
+  {label:'雨夜',sky:{minute:1218,weather:'雨'}}
+]
+export function tourPanel(s,i,fromTitle=false,hour=null,graphics=''){
   const p=sights[i],n=destinations.indexOf(p)
-  const period=hour??(s.minute<990?0:s.minute<1150?1:2)
+  const period=hour??(s.weather==='雨'&&s.minute>=1150?4:s.weather==='阴'&&s.minute<990?3:s.minute<990?0:s.minute<1150?1:2)
   return `<div class="glass tourInfo"><small>杭 州　${String(i+1).padStart(2,'0')} / ${sights.length}　·　${views[i][0]}</small><h2>${p.name}</h2><p>${views[i][1]}</p>
-      <div class="hours">${['白天','黄昏','夜景'].map((name,index)=>`<button data-act="light-${index}" aria-pressed="${period===index}">${name}</button>`).join('')}</div></div>
+      <div class="hours">${tourPresets.map(({label},index)=>`<button data-act="light-${index}" aria-pressed="${period===index}">${label}</button>`).join('')}</div>${graphics}</div>
     <div class="tourKeys"><span>拖动画面环顾 · 观景时暂停计时</span>
     <div>${btn('tour-'+(i+sights.length-1)%sights.length,'上一站')}${btn('backmap',fromTitle?'回标题':'回地图','gold')}${btn('tour-'+(i+1)%sights.length,'下一站')}</div>
     ${!s.job&&!fromTitle?btn('go-'+n,'导航到这里 · '+metres(distance(s.player,p)),'teal','route'):''}</div>`
@@ -151,12 +162,14 @@ export function driving(s){
   return title('驾驶设置',jobIcons[s.vehicle])+
     `<p>${contractText(s,s.vehicle)}<br>最高 ${topSpeed(s)} km/h${s.vehicle===0&&hasAssist(s)?' · 智驾 25 km/h':''}　${s.weather==='雨'?'下雨了，路滑减速。':''}</p>
     <div class="inset">${row('行驶方向',s.wrong?'正在逆行':'靠右行驶',s.wrong?'red':'green')}${car?row('驾驶分',s.license+' / 12'):row('头盔',s.helmet?'已戴好':'未佩戴',s.helmet?'green':'red')}</div>
-    <p>${car?'内道直行或左转，外道直行或右转。用 ← →、A / D 或左右推摇杆提前变道，路口按住对应方向转弯。实线变道、违反禁转标志罚 ¥100 记 1 分，逆行罚 ¥200 记 3 分，闯红灯罚 ¥150 记 6 分。电子抓拍自动扣款记分。':'在绿色车道内，遇到慢车会找空位超车。按 Q 或点「超车」从左侧通过，按 R 提前靠右。路口等前车先走。逆行、闯红灯、不戴头盔可能被拦停，路边没人也可能被抓拍。'}</p>
+    ${actions(btn('steering',(s.free?'切回车道驾驶':'自由驾驶 · 切到 1×')+' <kbd>F</kbd>','teal'))}
+    <p>${s.free?'W 加速，A / D 连续转向，松开滑行。S 先刹车，停稳后继续按可倒车。按住 Shift 或「刹车」只制动。摇杆上下控制前进和倒车，左右转向。到站请自行刹停，开启智驾会切回车道驾驶。':'车道驾驶松开后逐渐刹停。自由驾驶可以转向、滑行和倒车。切换时会调到 1×，新单按当前倍率报价，已接单保留原价。'}</p>
+    <p>${car?'内道直行或左转，外道直行或右转。'+(s.free?'':'用 ← →、A / D 或左右推摇杆提前变道，路口按住对应方向转弯。')+'实线变道、违反禁转标志罚 ¥100 记 1 分，逆行罚 ¥200 记 3 分，闯红灯罚 ¥150 记 6 分。电子抓拍自动扣款记分。':(s.free?'请在绿色车道内行驶。':'在绿色车道内，遇到慢车会找空位超车。按 Q 或点「超车」从左侧通过，按 R 提前靠右。')+'路口等前车先走。逆行、闯红灯、不戴头盔可能被拦停，路边没人也可能被抓拍。'}</p>
     <p>普通圆灯红灯时右转须让行，汽车遇红色右转箭头需停车。红灯请停在线前。游戏依次记录线前、整车越线、继续前移三个位置。碰撞会扣体力。</p>
     <p class="notice">${hasAssist(s)?'L2.9智驾会选道、让行和跟车。开启时驾驶体力消耗减少 35%，用过智驾的订单另扣 7.5%。':car?'原月薪低于 ¥15,000 的自有车和普通租车仅限手动驾驶。':'普通电动车和站点配车仅限手动驾驶，租用智驾款可开启 L2.9智驾。'}</p>`+
     actions(btn('garage','我的车辆','','car')+btn('rates','调速 · '+s.config.rate+'×','','clock'),true)+
-    actions((car?'':btn('helmet',s.helmet?'摘下头盔':'戴好头盔',s.helmet?'':'teal'))+
-      btn('lane',s.wrong?'回到右侧':'切入逆向车道',s.wrong?'teal':''),!car)+
+    (car&&s.free?'':actions((car?'':btn('helmet',s.helmet?'摘下头盔':'戴好头盔',s.helmet?'':'teal'))+
+      (s.free?'':btn('lane',s.wrong?'回到右侧':'切入逆向车道',s.wrong?'teal':'')),!car&&!s.free))+
     actions(btn('tickets','违章记录 · '+unpaid(s).length+' 条待处理','','book')+btn('close','回到路上','gold'))
 }
 function evidence(frames){

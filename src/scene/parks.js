@@ -1,20 +1,25 @@
 import * as T from 'three'
+import {lakeGardens,pleasureBoat,southernHills} from './lakeside.js'
 import {batch,unitBox,randomSource,TAU} from './shapes.js'
-import {surface,treeCrown} from './surfaces.js'
+import {foliage,streetTrees,treeCrown,treeTrunk} from './foliage.js'
+import {contactShadow} from './lighting.js'
 import {sights,roads} from '../world.js'
 
-// The compact canopy meshes and simple discs keep the parks cheap on phones.
-const foliage=[0x337856,0x579949,0x86b957,0x6cad63,0x449061,0xa6c03e,0x559459]
-export const shadowMaterial=new T.MeshBasicMaterial({transparent:true,opacity:.23,color:0x223b48,depthWrite:false})
-export const diskGeometry=new T.CircleGeometry(1,10).rotateX(-Math.PI/2)
+// Nearby trees and buildings use the same soft contact shadow as traffic.
+const greens=[0x335f45,0x557339,0x77874d,0x51804c,0x467050,0x8b992e,0x517643]
+export const shadowMaterial=contactShadow(.31)
+export const shadePlane=new T.PlaneGeometry(2,2).rotateX(-Math.PI/2)
 export function parks(scene,wet){
+  streetTrees(scene)
   const random=randomSource(85)
   const lamp=new T.MeshLambertMaterial()
-  const trees=batch(scene,treeCrown(scene.userData.software),surface(scene,'trees'),330,680,true)
-  const canopy=batch(scene,new T.ConeGeometry(1,1,7),lamp,330,740,true)
+  const low=scene.userData.software
+  const trees=batch(scene,treeCrown(low),foliage(scene),330,low?740:1160,true)
+  const bark=scene.userData.maps.bark?.value
+  const trunks=batch(scene,treeTrunk(low),bark?new T.MeshLambertMaterial({map:bark}):lamp,330,580,true)
   const patches=batch(scene,new T.CylinderGeometry(1,1,1,32),lamp,580,1020)
   const pieces=batch(scene,unitBox,lamp,330,580,true)
-  const shade=batch(scene,diskGeometry,shadowMaterial,330,390)
+  const shade=batch(scene,shadePlane,shadowMaterial,330,390)
   const mask=document.createElement('canvas')
   mask.width=1450;mask.height=1750
   const ctx=mask.getContext('2d')
@@ -25,18 +30,25 @@ export function parks(scene,wet){
   const values=ctx.getImageData(0,0,mask.width,mask.height).data
   const busy=(x,z)=>values[(Math.floor(x/10)+Math.floor((z+1700)/10)*1450)*4+3]>65
   function tree(x,z,h,style=0,y=-1){
-    const col=foliage[Math.floor(random()*foliage.length)]
-    const r=h*.4
+    const col=greens[Math.floor(random()*greens.length)]
+    const r=h*.4,bounds=[x,z,r*1.4,r*1.4,y+h,0]
+    const cluster=(u,v,at,w,height,d,color,angle=0)=>trees(u,y+h*at,v,w,h*height,d,color,angle,bounds)
     shade(x+2,y+.27,z-2,r*1.2,1,r,0xffffff)
-    pieces(x,y+h*.31,z,h*.083,h*.67,h*.085,0x77513d)
+    trunks(x,y+h*.285,z,h*.021,h*.64,h*.021,bark?0xd3cdc1:0x77513d,x,bounds)
     if(style===1){
-      for(let k=0;k<3;k++)canopy(x,y+h*(.52+k*.20),z,r*(1-k*.19),h*.61,r*(1-k*.19),k?0x438864:0x397057)
+      for(let k=0;k<4;k++){
+        const w=r*(.82-k*.18)
+        cluster(x,z,.39+k*.185,w,.24,w,k>1?0x40663e:0x30553a,x+k*2.4)
+      }
     }else{
-      trees(x,y+h*.69,z,r,h*.45,r,col)
-      trees(x-r*.49,y+h*.8,z+r*.31,r*.7,h*.32,r*.74,0x89b94b)
+      cluster(x,z,.69,r,.39,r,col,z)
+      cluster(x-r*.49,z+r*.31,.8,r*.7,.32,r*.74,0x798e39,x)
       if(style===2)for(let i=0;i<12;i++){
         const a=i*TAU/12
-        pieces(x+r*Math.cos(a),y+h*.43,z+r*Math.sin(a),.48,h*(.38+random()*.38),.9,0x90bd48)
+        // Slender tussocks hang from the canopy, with uneven tips above the lake.
+        const drop=.34+random()*.33
+        if(!low||i%3===0)cluster(x+.79*r*Math.cos(a),z+.79*r*Math.sin(a),
+          .75-drop*.5,.15*r,drop*.58,.34*r,i%3?0x678135:0x829742,-a)
       }
     }
   }
@@ -62,7 +74,7 @@ export function parks(scene,wet){
         if(wet(u,v)||busy(u,v)||Math.abs(x-u)<10&&v>z)continue
         tree(u,v,9+17*random(),random()<.26?1:0)
       }
-      ring(x,z,r+11,20,17,1)
+      if(i!==0)ring(x,z,r+11,20,17,1)
       if(i!==8){
         const length=i===5?72:104
         for(let j=0;j<24;j++)pieces(x,15-j*.675,z+r*.62+j*1.65,14,.82,1.78,j%4?0xdacaba:0xbbb3a5)
@@ -107,16 +119,15 @@ export function parks(scene,wet){
   for(const side of [-1,1])for(let j=0;j<4;j++){
     tree(4566+side*12+j*5,5388+side*6-j*7,16,2)
   }
+  const boat=pleasureBoat()
+  const boats=batch(scene,boat.geometry,boat.material,410,1190,true)
   for(let i=0;i<800;i++){
     const x=1800+random()*3550,z=5430+random()*2870
     if(!wet(x,z)||busy(x,z))continue
     if(wet(x-36,z)&&wet(x+36,z)&&wet(x,z-36)&&wet(x,z+36)){
       if(random()>.12)continue
       const a=random()*TAU
-      pieces(x,.16,z,16,1.8,4.6,0x714136,a)
-      pieces(x,1.2,z,14,.5,4,0xdda660,a)
-      pieces(x,2.2,z,8,1.8,3.4,0xffe69a,a)
-      pieces(x,3.1,z,10,.5,4.3,0x654a39,a)
+      boats(x,-.72,z,1,1,1,0xffffff,a,[x,z,16,4.6,3.6,a])
     }else{
       for(let j=0;j<10;j++){
         const u=x+random()*12,v=z+random()*12
@@ -125,5 +136,67 @@ export function parks(scene,wet){
       }
     }
   }
-  for(const b of [pieces,trees,shade,patches,canopy])b.finish()
+  if(!low){
+    lakeGardens(scene,wet,busy,tree,trees,pieces)
+    southernHills(scene,wet,trees)
+    civicSquare(wet,busy,pieces,tree)
+  }
+  for(const b of [pieces,trees,shade,patches,trunks,boats])b.finish()
+}
+
+// The conference centre and theatre share a promenade facing the river. Stay
+// below the road surface and outside the mapped waterfront and driveways.
+function civicSquare(wet,busy,put,tree){
+  const a=sights[1].site,b=sights[2].site
+  const length=Math.hypot(b.x-a.x,b.y-a.y)
+  const dx=(b.x-a.x)/length,dz=(b.y-a.y)/length,turn=-Math.atan2(dz,dx)
+  const random=randomSource(1527)
+  const point=(t,v)=>[a.x+dx*t-dz*v,a.y+dz*t+dx*v]
+  const reserved=(x,z)=>busy(x,z)||wet(x,z)
+  for(let row=-13;row<=14;row++)for(let column=-6;column<=28;column++){
+    const t=column*12,v=row*12,[x,z]=point(t,v)
+    if(reserved(x,z)||Math.hypot(t,v)<76||Math.hypot(length-t,v)<77)continue
+    if([-7,7].some(u=>[-7,7].some(w=>wet(...point(t+u,v+w)))))continue
+    const boulevard=Math.abs(column-11)<3||Math.abs(row)<3
+    const bed=!boulevard&&column%4!==0&&row%4!==0
+    put(x,-.84,z,12.03,1.58,12.03,bed?0x577646:random()>.45?0xbdb4a6:0xd0c7b9,turn)
+    if(bed){
+      if(column%2||row%2)tree(x,z,7+random()*7,0,-.05)
+      continue
+    }
+    for(const r of [0,1]){
+      const [px,pz]=point(t+6*r,v+6*(1-r))
+      put(px,-.044,pz,12,.023,.19,0x77695d,turn+r*Math.PI*.5)
+    }
+    if(Math.abs(column-11)!==2||Math.abs(row)<2)continue
+    put(x,.19,z,2.73,.59,9.2,0x837d71,turn)
+    put(x,.54,z,2.5,.29,8.9,0x598046,turn)
+    if(row%2===0)tree(x,z,8.5,0,.61)
+  }
+}
+
+// Distant ridges vary along each contour, unlike a scaled ellipsoid.
+export function hills(scene,wet){
+  const rng=randomSource(981)
+  const ridge=new T.PlaneGeometry(2,2,28,28).rotateX(-Math.PI/2)
+  const p=ridge.attributes.position
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),z=p.getZ(i)
+    const erosion=.77+.1*Math.cos(8*x+2*z)+.08*Math.sin(12*z-5*x)+.06*rng()
+    p.setY(i,Math.max(0,1-x*x-z*z)**1.4*erosion)
+  }
+  ridge.computeVertexNormals()
+  const hills=batch(scene,ridge,new T.MeshLambertMaterial(),970,3450)
+  for(let i=0;i<112;i++){
+    const x=rng()*4800-3200,z=4300+rng()*8600
+    if(wet(x,z)||x>0&&z<9850)continue
+    const r=490+rng()*850
+    const gap=r+48
+    if(x+r>0&&roads.some(e=>{
+      const u=Math.max(0,Math.min(e.length,(x-e.a.x)*e.dx+(z-e.a.y)*e.dy))
+      return (x-e.a.x-u*e.dx)**2+(z-e.a.y-u*e.dy)**2<gap*gap
+    }))continue
+    hills(x,-4,z,r,180+rng()*370,r*.73,i%2?0x3b5b4c:0x485f4e)
+  }
+  hills.finish()
 }

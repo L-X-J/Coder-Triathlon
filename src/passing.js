@@ -64,7 +64,7 @@ export function passStep(s,a,all,dt,cruise){
   }
   // Sweep sideways even from rest. Tying lateral movement to forward speed
   // makes the first centimetre impossible when stopped at a rear wheel.
-  const next=body(a.e,a.dir,a.u,2,bikeSide(q),null,a.v,0,s.vehicle===1)
+  const next=body(a.e,a.dir,a.u,2,bikeSide(q),null,a.v,0,a.spec)
   if(contact(next,all,a))return a
   p.progress=q
   if(!q)s.pass=null

@@ -1,0 +1,38 @@
+杭州铁人三项 · 车辆美术资产
+
+以下四组无品牌模型、贴图均来自 tevy，使用固定的 v1 版本。各模型页、
+models.json 与原始 GLB 的 copyright 字段均标明 CC0 1.0。
+https://tevy.dev/models.json
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Family Sedan
+https://tevy.dev/models/family-sedan
+https://tevy.dev/models/family-sedan/v1/lod0.glb
+https://tevy.dev/models/family-sedan/v1/lod2.glb
+本地输入文件名为 sedan0.glb 和 sedan2.glb。
+
+Hatchback
+https://tevy.dev/models/hatchback
+https://tevy.dev/models/hatchback/v1/lod0.glb
+https://tevy.dev/models/hatchback/v1/lod2.glb
+本地输入文件名为 hatchback0.glb 和 hatchback2.glb。
+
+SUV
+https://tevy.dev/models/suv
+https://tevy.dev/models/suv/v1/lod0.glb
+https://tevy.dev/models/suv/v1/lod2.glb
+本地输入文件名为 suv0.glb 和 suv2.glb。
+
+Delivery Scooter
+https://tevy.dev/models/delivery-scooter
+https://tevy.dev/models/delivery-scooter/v1/lod0.glb
+本地输入文件名为 delivery-scooter0.glb。
+
+在装有 Node、项目依赖与 FFmpeg（libwebp）的环境下执行
+node artwork/vehicles.mjs /path/to/originals
+脚本通过 Three.js 附带的 Meshopt 和 Basis 解码器在本机转换 glTF。
+将前进轴、轮组中心及车身包围范围适配游戏底盘，保留独立转向和
+滚动节点，按用途合批并量化顶点。车身 AO、粗糙度和金属度写入
+顶点属性，轮胎法线、外卖车色彩及表面贴图转为 WebP。驾驶时隐藏
+外卖车边撑。运行时只加载 src/scene/garage 下的本地衍生资源。
+本项目另加车漆、反光、车灯、车牌、尾门饰条、中控及骑手等内容。

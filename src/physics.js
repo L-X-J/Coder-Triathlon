@@ -1,16 +1,28 @@
+import {chassis} from './chassis.js'
+import {carBody} from './fleet.js'
+import {deceleration,integrate} from './dynamics.js'
 import {mustWait} from './signals.js'
-import {nearest,roads} from './world.js'
+import {clamp,nearest,roads} from './world.js'
 import {hold,curve,driverSide,forwardU,incoming,laneOf,lanes,outgoing,poseAt,pointAt,signOf,makeTurn,shiftPose} from './lanes.js'
 
-export function body(e,dir,u,lane,side,turn,v,id,wide=false,steer=0){
+export const playerChassis=s=>chassis(s.vehicle,s.vehicle===2?carBody(s):null)
+export function body(e,dir,u,lane,side,turn,v,id,spec=chassis(lane===2?0:2),steer=0){
   const p=poseAt(e,dir,u,side,turn)
   return {e,dir,u,lane,side,turn,v,id,x:p.x,y:p.y,dx:Math.cos(p.angle+steer),dy:Math.sin(p.angle+steer),
-    half:lane===2?(wide?4.2:3.85):7.55,width:lane===2?(wide?1.86:1.47):3.55}
+    spec,half:spec.half,width:spec.width,curvature:p.curvature??0,pathScale:p.pathScale??1}
 }
 export function driver(s,v=0){
   const p=s.player,e=nearest(p),dir=signOf(p,e)
-  const a=body(e,dir,forwardU(p,e,dir),laneOf(s),driverSide(s),s.turn,v,0,s.vehicle===1,s.lateral?shiftPose(s.lateral,s.lane).angle:0)
-  if(s.lateral)a.leaving=s.lateral.from
+  const shift=s.lateral?shiftPose(s.lateral,s.lane):null
+  const a=body(e,dir,forwardU(p,e,dir),laneOf(s),shift?.side??driverSide(s),s.turn,v,0,playerChassis(s),shift?.angle)
+  if(s.free){
+    a.x=s.free.x;a.y=s.free.y;a.dx=Math.cos(p.angle);a.dy=Math.sin(p.angle)
+  }
+  if(shift){
+    a.leaving=s.lateral.from
+    a.pathScale=1/Math.cos(shift.angle)
+    a.curvature=shift.curvature
+  }
   return a
 }
 export function motor(v){
@@ -32,6 +44,26 @@ export function overlap(a,b){
     b.half+co*a.half+si*a.width-Math.abs(x*b.dx+y*b.dy),
     b.width+si*a.half+co*a.width-Math.abs(y*b.dx-x*b.dy))
 }
+// Inelastic impact along the least-penetrating SAT axis. The traffic
+// controller constrains each vehicle to its heading and NPCs cannot reverse.
+export function impact(a,b){
+  let depth=Infinity,ca=0,cb=0
+  for(const [x,y] of [[a.dx,a.dy],[-a.dy,a.dx],[b.dx,b.dy],[-b.dy,b.dx]]){
+    const d=(b.x-a.x)*x+(b.y-a.y)*y
+    const reach=m=>m.half*Math.abs(x*m.dx+y*m.dy)+m.width*Math.abs(x*m.dy-y*m.dx)
+    const overlap=reach(a)+reach(b)-Math.abs(d)
+    if(overlap>=depth)continue
+    depth=overlap
+    ca=(x*a.dx+y*a.dy)*Math.sign(d)
+    cb=(x*b.dx+y*b.dy)*Math.sign(d)
+  }
+  const closing=Math.max(0,a.v*ca-b.v*cb)
+  const impulse=closing/Math.max(1e-8,ca*ca/a.spec.mass+cb*cb/b.spec.mass)
+  const other=Math.max(0,Math.min(16,b.v+impulse*cb/b.spec.mass))
+  const projected=a.v-impulse*ca/a.spec.mass
+  const self=projected*ca>other*cb+.001?0:clamp(projected,Math.min(0,a.v),Math.max(0,a.v))
+  return {self,other,closing}
+}
 export function contact(proposed,all,previous){
   for(const b of all){
     if(b.id===proposed.id||Math.abs(proposed.x-b.x)>18||Math.abs(proposed.y-b.y)>18)continue
@@ -48,13 +80,13 @@ export function contact(proposed,all,previous){
 }
 // Steps are shorter than the narrowest vehicle. Resolve contact at the last
 // safe position rather than snapping back a full simulation tick.
-export function sweep(a,all,step,project){
-  const full=project(step),hit=contact(full,all,a)
+export function sweep(a,all,step,project,boundary){
+  const full=project(step),hit=boundary?.(full)||contact(full,all,a)
   if(!hit)return {step,next:full}
   let lo=0,hi=step,next=a
   for(let i=0;i<8;i++){
     const mid=(lo+hi)*.5,part=project(mid)
-    if(contact(part,all,a))hi=mid
+    if(boundary?.(part)||contact(part,all,a))hi=mid
     else{lo=mid;next=part}
   }
   return {step:lo,next,hit}
@@ -67,7 +99,7 @@ export function retreat(a,all,dt){
   const step=Math.min(a.u-line,dt*2.8)
   if(step<.0001||a.u<=curve||a.turn&&a.turn.node!==incoming(e,a.dir).id)return
   const u=a.u-step,turn=e.length-u<=(a.turn?.span??curve)?a.turn:null
-  const next=body(e,a.dir,u,a.lane,a.side,turn,0,a.id,a.width>1.6)
+  const next=body(e,a.dir,u,a.lane,a.side,turn,0,a.id,a.spec)
   if(!contact(next,all,a))return next
 }
 const occupies=(b,lane)=>b.lane===lane||b.leaving===lane
@@ -89,9 +121,9 @@ const crossings=new Map()
 function passage(n,e,out,lane,exitLane){
   const dir=-outgoing(e,n),side=lanes[lane],turn=makeTurn(e,n,out,side,lanes[exitLane])
   const path=[]
-  for(let d=-hold(n,e);d<=hold(n,out);d+=4){
-    const r=d<0?body(e,dir,e.length+d,lane,side,turn,0,0,true):
-      body(out,outgoing(out,n),d,exitLane,lanes[exitLane],turn,0,0,true)
+  for(let d=-hold(n,e);d<=hold(n,out);d+=1.25){
+    const r=d<0?body(e,dir,e.length+d,lane,side,turn,0,0,chassis(lane===2?1:2)):
+      body(out,outgoing(out,n),d,exitLane,lanes[exitLane],turn,0,0,chassis(lane===2?1:2))
     path.push(r)
   }
   return path
@@ -145,12 +177,12 @@ export function headway(a,all,out,t,manual=false){
       // then they must yield to one another when the paths converge.
       const parallel=a.lane===2&&!a.turn&&!b.turn&&Math.abs(a.side-b.side)>a.width+b.width+.10
       if(!parallel){
-        const space=b.u-a.u-a.half-b.half-3
+        const space=b.u-a.u-a.half-b.half-1.8
         if(!manual&&space<room){room=space;reason='queue';lead=b}
       }
     }else if(gap<125&&out&&b.e===out&&b.dir===nextDir&&occupies(b,a.exitLane??a.lane)){
       const clear=entering&&b.u<clearZone(n,out,nextDir)+a.half+b.half+9
-      const space=clear?gap-line:gap+b.u-a.half-b.half-4
+      const space=clear?gap-line:gap+b.u-a.half-b.half-2
       if((!manual||clear)&&space<room){room=space;reason='queue';lead=clear?null:b}
     }
     if(entering&&gap<line+60&&room>gap-line&&conflict(a,n,out,b)){
@@ -171,7 +203,7 @@ export function cornerSpeed(a,turn,rain){
 // Route progress is still in graph metres for pricing and saved positions.
 // Consume speed along the actual arc, including steps that straddle a tangent.
 function routeStep(a,turn,distance){
-  if(!turn?.radius||turn.radius*turn.angle<=0)return distance
+  if(!turn?.radius||turn.radius*turn.angle<=0||a.leaving!=null)return distance/a.pathScale
   const ratio=turn.radius*turn.angle/(2*turn.span)
   const entering=turn.node===incoming(a.e,a.dir).id
   const straight=entering?Math.max(0,a.e.length-a.u-turn.span):0
@@ -181,14 +213,16 @@ function routeStep(a,turn,distance){
   return distance-arc+arc/ratio
 }
 export function planMotion(a,limit,dt,max,rain,turn){
-  const bike=a.lane===2,brake=(bike?3.9:5.5)*(rain?.74:1)
-  const acc=(bike?1.7:2.15)*(rain?.8:1)*(a.throttle??1)
   const {room,lead}=limit
-  const following=lead?Math.min(lead.v+Math.max(0,(room-5)*.52),room*1.28):Infinity
+  const following=lead?Math.min(lead.v+Math.max(0,(room-3)*.52),room*1.28):Infinity
+  const brake=deceleration(a.spec,rain)
   const safe=Math.min(max,Math.sqrt(2*brake*room),following)
-  const v=Math.max(0,a.v+Math.max(-brake*dt,Math.min(acc*dt,safe-a.v)))
-  const step=Math.min(routeStep(a,turn,(a.v+v)*.5*dt),room,a.e.length-a.u)
-  return {step,v:room<=step+.001?0:v,braking:v<a.v-.03||v<.5}
+  const braking=a.brake||safe<a.v-.001
+  const move=integrate(a.spec,a.v,braking?0:1,braking?(a.brake||1):0,a.curvature,rain,dt,safe)
+  const v=braking&&!a.brake?Math.max(safe,move.v):move.v
+  const distance=v===move.v?move.distance:(a.v+v)*.5*dt
+  const step=Math.min(routeStep(a,turn,distance),room,a.e.length-a.u)
+  return {step,v:room<=step+.001?0:v,braking:!!braking||v<.5}
 }
 
 // At a job change the player parks one vehicle and picks up the other.
@@ -203,7 +237,7 @@ export function placeVehicle(s){
       const u=at+span*sign
       if(u<0||u>e.length)continue
       for(const lane of choices){
-        const candidate=body(e,dir,u,lane,lanes[lane],null,0,0,s.vehicle===1)
+        const candidate=body(e,dir,u,lane,lanes[lane],null,0,0,playerChassis(s))
         if(contact(candidate,cars))continue
         if(lane!==2)s.lane=lane
         Object.assign(p,pointAt(e,dir,u))

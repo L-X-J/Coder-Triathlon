@@ -17,7 +17,8 @@ import {fresh,dispatch,accept,change,settle,handleParcel,offerDelivery,decideDel
   cash,time,modes,HOURS,repeatJobs,chooseVehicle,rent,eat,setRate,updateShift,releaseOrder,refreshApproaches} from './economy.js'
 import {story,parcel,kitchen,gate,extraStop,stack,incident,ready} from './stories.js'
 import {ensureTraffic} from './flow.js'
-import {newDrive,drive,arrived,droppingOff,waitForDropoff,autopilot,range,selectPass,toggleWrong} from './simulation.js'
+import {newDrive,drive,arrived,droppingOff,waitForDropoff,autopilot,range,selectPass,toggleWrong,toggleDriving} from './simulation.js'
+import {qualityNames} from './scene/quality.js'
 import {mapView} from './map.js'
 import {enrol,trainingText} from './licence.js'
 import {unpaid,payTickets} from './traffic.js'
@@ -148,7 +149,7 @@ function updatePanel(){
 }
 function detach(){
   d.keys={}
-  d.stick={x:0,y:0};d.pointer=null
+  d.stick={x:0,y:0};d.pointer=null;d.brake=false
   if(el('nub'))el('nub').style.transform=''
 }
 function stopAuto(){
@@ -164,7 +165,8 @@ function show(id,body){
   if(live(id)){
     detach()
     body='<div class="rolling"><span id="liveClock"></span><button id="takeover" data-act="takeover">接管</button><button id="liveOffer" data-act="orders" hidden></button></div>'+body
-  }else if(d.auto&&['pause','help','food','orders'].includes(id))detach()
+  }else if(d.auto&&['pause','help','food','orders'].includes(id)||
+    playing&&!d.auto&&(rollingPanels.has(id)||id==='pause'||id==='help'))detach()
   else resetInput()
   if(playing&&!preview)ui.updateHud(s,d,signalClock(s))
   screen=id
@@ -355,12 +357,17 @@ function openOrders(){
   refreshApproaches(s)
   show('orders',ui.orders(s))
 }
+function graphics(){
+  if(!view?.quality)return ''
+  return '<div class="graphics" role="group" aria-label="画质"><span>画质</span>'+
+    qualityNames.map((label,i)=>`<button data-act="quality-${i}" aria-pressed="${view.quality.value===i}">${label}</button>`).join('')+'</div>'
+}
 function pause(){
   if(touring!==null||s.stop)return
   save()
   show('pause',title('已暂停','pause')+
     '<p class="dim">第 '+s.day+' 天 · '+time(s.minute)+'　'+(storage.available?'进度已存到本机':'存储不可用，请勿刷新')+'</p>'+
-    '<label class="volume">音乐和音效<input id="volume" type="range" min="0" max="100" value="'+audio.volume+'"><span id="vol">'+audio.volume+'%</span></label>'+
+    graphics()+'<label class="volume">音乐和音效<input id="volume" type="range" min="0" max="100" value="'+audio.volume+'"><span id="vol">'+audio.volume+'%</span></label>'+
     actions(btn('close','继续游戏','gold','play')+btn('help','玩法说明','','book')+
     btn('audio',audio.playing()?'关闭音乐和音效':'开启音乐和音效','',audio.playing()?'sound':'mute')+
     (document.fullscreenEnabled?btn('fullscreen',document.fullscreenElement?'退出全屏':'进入全屏','','expand'):'')+btn('home','返回标题','','home')))
@@ -388,7 +395,7 @@ function tour(i){
   touring=i
   el('play').classList.add('touring')
   el('tour').hidden=false
-  el('tour').innerHTML=ui.tourPanel(s,i,preview,tourLight)
+  el('tour').innerHTML=ui.tourPanel(s,i,preview,tourLight,graphics())
   view.orbitAt(sights[i])
 }
 function leaveTour(){
@@ -582,7 +589,7 @@ function changeNextStop(index){
   toast('改走 '+destination(s).name+'，其他单的时限不变。')
 }
 function interact(){
-  if(!arrived(s)||droppingOff(s)||s.job?.k===2&&(d.velocity||d.moved))return
+  if(!arrived(s)||droppingOff(s)||(s.free||s.job?.k===2)&&(d.velocity||d.moved))return
   const j=s.job
   if(!j){visit(s.waypoint);return}
   if(j.parcels){stage('parcel');return}
@@ -611,7 +618,8 @@ function toggleAuto(){
     toast('这辆车需要手动驾驶，点「驾驶」查看车辆。')
     return
   }
-  autopilot(d,s)
+  const message=autopilot(d,s)
+  if(message){toast(message);return}
   const j=s.job
   const fee=j?' · 本单智驾费 '+cash(assistCost(j))+'（7.5%）':' · 巡游不收智驾费'
   toast(d.auto?'L2.9智驾已开启'+fee:'已接管驾驶',2200)
@@ -679,9 +687,17 @@ function doAction(act){
       enter()
       return
     case 'tour':tour(i);return
+    case 'quality':
+      if(!view?.quality||!qualityNames[i])return
+      view.setQuality(i)
+      document.querySelectorAll('.graphics button').forEach(button=>{
+        button.setAttribute('aria-pressed',String(button.dataset.act===act))
+      })
+      if(screen==='pause')view.draw(s,clock,false,d)
+      return
     case 'light':
       tourLight=i
-      el('tour').innerHTML=ui.tourPanel(s,touring,preview,tourLight)
+      el('tour').innerHTML=ui.tourPanel(s,touring,preview,tourLight,graphics())
       return
     case 'backmap':
       if(preview)mainMenu()
@@ -709,6 +725,13 @@ function doAction(act){
       return
     case 'cruise':beginCruise();return
     case 'takeover':if(!arrived(s))stopAuto();save();close();return
+    case 'steering':{
+      const message=toggleDriving(d,s)
+      if(message){close();toast(message);return}
+      save();close()
+      toast(s.free?'自由驾驶 · 1×　左右转向，下压制动，停稳后倒车':'已回到车道驾驶 · '+s.config.rate+'×',3600)
+      return
+    }
     case 'driver':show('driver',ui.driving(s));return
     case 'camera':
       if(!view.is3D)return
@@ -901,11 +924,12 @@ addEventListener('keydown',e=>{
     return
   }
   if(e.code==='Space'&&e.target.closest('button:focus-visible'))return
-  if(['KeyA','KeyW','KeyD','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.code)){
+  if(['KeyA','KeyW','KeyD','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft','ShiftRight'].includes(e.code)){
     e.preventDefault();d.keys[e.code]=true
   }
   if(e.repeat)return
   if(/^Digit[1-5]$/.test(e.code))changeRate(rates[Number(e.code.at(-1))-1])
+  if(e.code==='KeyF'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)doAction('steering')
   if(e.code==='KeyM')doAction('map')
   if(e.code==='KeyC')doAction('camera')
   if(e.code==='KeyH')doAction('helmet')
@@ -917,7 +941,9 @@ addEventListener('keydown',e=>{
 })
 addEventListener('keyup',e=>{delete d.keys[e.code]})
 function bindStick(){
-  const stick=el('stick'),nub=el('nub')
+  const stick=el('stick'),nub=el('nub'),brake=el('brake')
+  brake.onpointerdown=e=>{brake.setPointerCapture(e.pointerId);d.brake=true}
+  brake.onlostpointercapture=()=>{d.brake=false}
   function move(e){
     if(e.pointerId!==d.pointer)return
     const bounds=stick.getBoundingClientRect()
@@ -926,8 +952,14 @@ function bindStick(){
     if(size<7){x=0;y=0}
     const k=Math.max(1,size/38)
     nub.style.transform='translate('+x/k+'px,'+y/k+'px)'
-    if(Math.abs(x)<Math.abs(y)*.38)x=0
-    if(Math.abs(y)<Math.abs(x)*.38)y=0
+    if(s.free){
+      x/=k;y/=k
+      if(Math.abs(x)<1.5)x=0
+      if(Math.abs(y)<1.5)y=0
+    }else{
+      if(Math.abs(x)<Math.abs(y)*.38)x=0
+      if(Math.abs(y)<Math.abs(x)*.38)y=0
+    }
     d.stick={x,y}
   }
   stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);d.pointer=e.pointerId;move(e)}
@@ -935,6 +967,7 @@ function bindStick(){
   stick.onlostpointercapture=()=>{d.pointer=null;d.stick={x:0,y:0};nub.style.transform=''}
 }
 function arrivalTip(){
+  if(s.free&&d.velocity){toast('已进入目标范围，请刹车停稳。',2400);return}
   toast(droppingOff(s)?'已靠边 · 停稳 1.5 秒自动送达':'已到达 '+destination(s).name+' · 请互动',2400)
 }
 const canRunAway=()=>playing&&!preview&&s&&touring===null&&(!screen||live())&&!s.stop&&!arrived(s)
@@ -951,7 +984,7 @@ function advanceAway(seconds){
     const rate=s.config.rate
     // In a long device freeze a parked player has no trajectory to compute.
     // Keep dispatch, hunger, fatigue and the shift cutoff on the city clock.
-    const parked=!d.auto&&seconds*rate>90
+    const parked=!d.auto&&!d.velocity&&seconds*rate>90
     const dt=Math.min(seconds,parked?30/rate:d.auto?Math.min(.25,3/rate):1)
     advanceStreet(dt,true,parked)
     seconds-=dt
@@ -961,7 +994,7 @@ function advanceAway(seconds){
 }
 watchPage({
   active:canRunAway,
-  detach:()=>{if(playing)detach()},
+  detach:()=>{if(playing){detach();if(!d.auto)d.velocity=d.kmh=0}},
   save:saveAway,advance:advanceAway,
   resume(){
     last=performance.now()
@@ -1051,7 +1084,7 @@ function loop(now){
   if(!playing||document.hidden||screen&&screen!=='roadside'&&!live())return
   if(touring!==null||screen==='roadside'){
     clock+=dt
-    const sceneState=tourLight===null?s:{...s,weather:'晴',minute:[540,1070,1260][tourLight]}
+    const sceneState=tourLight===null?s:{...s,...ui.tourPresets[tourLight].sky}
     view.draw(sceneState,clock,false,d)
     return
   }

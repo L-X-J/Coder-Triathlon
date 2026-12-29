@@ -47,7 +47,7 @@ export function budget(role,config,level){
     <div id="assets"></div>
     <div class="inputGrid">${fields.map(([n,label])=>`<label>${label}（元）<input name="${n}" type="number" inputmode="numeric" required min="0" max="99999999" step="1" value="${values[n]}"></label>`).join('')}</div>
     <div class="inset" id="estimate"></div>
-    <label class="rate">时间与单价倍率<select name="rate">${rates.map(n=>`<option value="${n}" ${n===(config?.rate??rateDefault)?'selected':''}>${n}× · ${n===60?'1 秒 = 1 分钟':n===1?'原速':n<=10?'手动驾驶':'快进'}</option>`).join('')}</select></label>
+    <label class="rate">时间与单价倍率<select name="rate">${rates.map(n=>`<option value="${n}" ${n===(config?.rate??rateDefault)?'selected':''}>${n}× · ${n===60?'1 秒 = 1 分钟':n===1?'实时驾驶':n<=10?'手动驾驶':'快进'}</option>`).join('')}</select></label>
     <div class="tabs">${modes.map((m,i)=>`<button type="button" data-act="level-${i}" class="${level===i?'selected':''}">${m.name}</button>`).join('')}</div>
     <small id="levelHint">${modes[level].desc}</small>
     <div class="actions"><button class="btn gold" type="submit">${icon('play')}进入序章</button></div>

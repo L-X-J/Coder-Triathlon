@@ -7,12 +7,22 @@ import {arrived} from './simulation.js'
 import {laneBoard,makeSignals} from './scene/signs.js'
 import {traffic} from './scene/vehicles.js'
 import {destination} from './economy.js'
-import {streetGlow} from './scene/lighting.js'
+import {playerChassis} from './physics.js'
+import {chassisShadow,contactShadow,streetGlow} from './scene/lighting.js'
+import {sunlight} from './scene/sunlight.js'
+import {finish} from './scene/finish.js'
+import {reflections} from './scene/reflections.js'
 import {atmosphere} from './scene/weather.js'
+import {prepareMaterials} from './scene/materials.js'
 import {buildCity} from './scene/city.js'
 import {landmarks} from './scene/landmarks.js'
 import {person,walk} from './scene/actors.js'
 import {scooter} from './scene/scooter.js'
+import {preferences,tiers,districts} from './scene/quality.js'
+import {prepareWalkers,walkers as animatedWalkers} from './scene/pedestrians.js'
+import {prepareTrees} from './scene/foliage.js'
+import {prepareStreetProps} from './scene/curbside.js'
+import {prepareCars} from './scene/garage.js'
 import {prepareRider} from './scene/courier.js'
 import {cab} from './scene/cab.js'
 import {householdCars} from './scene/motors.js'
@@ -23,13 +33,20 @@ import {fallback} from './scene/fallback.js'
 const skyDay=0xc9eaf2
 const deltaAngle=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a))
 function makeRoadside(scene){
-  const signals=makeSignals(scene)
-  const officer=person(true),people=[officer,...[0xffb83b,0x93cce8,0xcf4643,0x7f58ab,0xf8deb3].map(c=>person(false,c))]
-  const walkers=Array.from({length:32},(_,i)=>{
+  const signals=makeSignals(scene),crowd=animatedWalkers(scene)
+  const officer=person(true),people=crowd?[officer]:[officer,...[0xffb83b,0x93cce8,0xcf4643,0x7f58ab,0xf8deb3].map(c=>person(false,c))]
+  const walkers=Array.from({length:crowd?6:32},(_,i)=>{
     const m=people[i<6?0:1+i%5].clone()
+    m.scale.setScalar(.224)
     scene.add(m);return m
   })
-  return (s,t,near)=>{
+  return (s,t,near,hidden)=>{
+    crowd?.(s,t,near,hidden)
+    if(hidden){
+      for(const person of walkers)person.visible=false
+      for(const signal of signals)signal.group.visible=false
+      return
+    }
     let i=0,cop=0,k=6
     const p=s.player
     for(const n of nodes){
@@ -37,7 +54,7 @@ function makeRoadside(scene){
       const phase=light(n,signalClock(s))
       if(police(n,s.day)&&cop<6){
         const m=walkers[cop++]
-        m.visible=true;m.position.set(n.x+28,.23,n.y+28)
+        m.visible=true;m.position.set(n.x+11,.25,n.y+11)
       }
       for(const e of n.edges){
         if(i===signals.length)break
@@ -50,12 +67,12 @@ function makeRoadside(scene){
     }
     for(const e of near){
       if(k>=walkers.length)break
-      const pt=along(e,e.length*(.5+Math.sin(t*.19+e.id)*.25),e.id%2?28:-28)
+      const pt=along(e,e.length*.5+Math.sin(t*.063+e.id)*20,e.id%2?12.94:-12.94)
       if(dist(p,pt)>320)continue
       const m=walkers[k++]
-      m.position.set(pt.x,.16+Math.abs(Math.sin(t*5+k))*.14,pt.y)
+      m.position.set(pt.x,.25+Math.abs(Math.sin(t*5+k))*.032,pt.y)
       walk(m,t*5+k)
-      m.rotation.y=-Math.atan2(e.dy,e.dx)+(Math.cos(t*.19+e.id)>0?0:Math.PI)
+      m.rotation.y=-Math.atan2(e.dy,e.dx)+(Math.cos(t*.063+e.id)>0?0:Math.PI)
       m.visible=!s.stop||dist(pt,p)>43
     }
     for(;cop<6;cop++)walkers[cop].visible=false
@@ -74,6 +91,8 @@ function navigation(scene){
   ring(pad,gold,.98,16,.66)
   const arrow=drum(pad,gold,0,16,0,5.2,0,10,6)
   scene.add(pad)
+  stripe.layers.set(1)
+  pad.traverse(m=>m.layers.set(1))
   let label,last
   return (s,t,focus,drive)=>{
     const goal=s.stop||focus?null:destination(s)
@@ -91,8 +110,8 @@ function navigation(scene){
     const target=curb?curbPoint(s,goal,travelLine(s,drive,goal)):dist(end,goal)<36?end:goal
     const distance=dist(goal,s.player)
     const at=arrived(s)
-    pad.position.set(target.x,.26,target.y)
-    pad.scale.setScalar(curb?curbRadius/16:.5+.5*T.MathUtils.smoothstep(distance,20,135))
+    pad.position.set(target.x,.207,target.y)
+    pad.scale.setScalar(curb?curbRadius/16:.25+.25*T.MathUtils.smoothstep(distance,20,135))
     label.visible=distance>110
     arrow.visible=!at
     arrow.position.y=19+Math.sin(t*4)*1.35
@@ -106,11 +125,11 @@ function navigation(scene){
       const d=dist(a,b)
       if(d<.1)continue
       const angle=Math.atan2(b.y-a.y,b.x-a.x)
-      for(let at=0;at<d&&count<220;at+=14){
-        const len=Math.min(9,(d-at)*.78)
+      for(let at=0;at<d&&count<220;at+=5){
+        const len=Math.min(3.25,(d-at)*.78)
         const k=(at+len/2)/d
-        m.position.set(a.x+(b.x-a.x)*k,.43,a.y+(b.y-a.y)*k)
-        m.rotation.y=-angle;m.scale.set(len,.2,1.76)
+        m.position.set(a.x+(b.x-a.x)*k,.195,a.y+(b.y-a.y)*k)
+        m.rotation.y=-angle;m.scale.set(len,.035,.39)
         m.updateMatrix()
         stripe.setMatrixAt(count++,m.matrix)
       }
@@ -135,67 +154,68 @@ export async function makeView(canvas,report){
   if(!gl)return fallback(canvas)
   const renderer=new T.WebGLRenderer({canvas,context:gl,antialias:!cpu})
   const scene=new T.Scene()
-  scene.userData.software=cpu
+  const prefs=preferences(cpu),quality=prefs.quality
+  Object.assign(scene.userData,{software:cpu,quality,cells:[]})
   scene.userData.sightLine={value:new T.Vector4()}
   scene.background=new T.Color(skyDay);scene.fog=new T.FogExp2(skyDay,.00092)
   const camera=new T.PerspectiveCamera(58,1,.65,3600)
-  const ambient=new T.HemisphereLight(0xeaf5ff,0xffdeba,1.8)
-  const sun=new T.DirectionalLight(0xffedd0,2.08)
-  sun.position.set(-700,1000,360)
-  scene.add(ambient,sun,sun.target)
-  renderer.shadowMap.enabled=!cpu
-  renderer.shadowMap.type=T.PCFShadowMap
-  sun.castShadow=!cpu
-  sun.shadow.mapSize.setScalar(cpu||innerWidth<920?1024:1536)
-  Object.assign(sun.shadow.camera,{left:-235,right:235,top:235,bottom:-235,near:60,far:2400})
-  sun.shadow.camera.updateProjectionMatrix()
-  sun.shadow.normalBias=.22
-  sun.shadow.bias=-.000125
-  sun.shadow.autoUpdate=false
-  let lightX=Infinity,lightZ=Infinity,shadowTime=-1
   const night={value:0}
-  const weather=atmosphere(scene),glow=streetGlow(scene)
-  await report(33,'装配骑手和电动车')
-  await prepareRider()
+  scene.userData.evening={value:0}
+  scene.userData.sunPower={value:0}
+  const weather=atmosphere(scene),glow=streetGlow(scene),mirror=reflections(scene,camera,renderer)
+  await report(33,'加载街景材质和车辆')
+  await Promise.all([
+    prepareRider(),prepareMaterials(scene,renderer,night),prepareCars(scene.userData),
+    prepareStreetProps(scene),prepareTrees(scene),prepareWalkers(scene)
+  ])
+  const render=finish(scene,camera,renderer)
   await report(39,'铺设道路和街区')
-  const shops=buildCity(scene,night)
+  const {shops,wet}=buildCity(scene,night)
   await report(60,'布置杭州地标')
   const icons=landmarks(scene,night)
   await report(75,'装配车辆和信号灯')
-  const cells=scene.children.filter(m=>m.userData.range)
-  const npc=traffic(scene,night),board=laneBoard(scene),street=makeRoadside(scene),nav=navigation(scene)
-  const rides=householdCars(night)
-  const models=[scooter(false,true,night),scooter(true,true,night),rides.electric,scooter(false,false,night),scooter(true,false,night),rides.used,rides.compact,rides.crossover]
-  const character=new T.Group(),interior=cab()
+  const activate=districts(scene)
+  const npc=traffic(scene),board=laneBoard(scene),street=makeRoadside(scene),nav=navigation(scene)
+  const rides=householdCars(scene.userData)
+  const models=[scooter(false,true,scene.userData),scooter(true,true,scene.userData),rides.electric,scooter(false,false,scene.userData),scooter(true,false,scene.userData),rides.used,rides.compact,rides.crossover]
+  const character=new T.Group(),interior=cab(scene.userData)
   character.add(interior)
   models.forEach(m=>{
     character.add(m)
     m.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true})
   })
   scene.add(character)
-  const shade=mesh(scene,new T.CircleGeometry(1,20),new T.MeshBasicMaterial({color:0x19202b,transparent:true,opacity:.39}))
+  const shade=mesh(scene,new T.PlaneGeometry(2,2),chassisShadow())
   shade.rotation.x=-Math.PI/2
-  const headlight=new T.SpotLight(0xfff7cb,0,84,.57,.58,1.3)
-  character.add(headlight,headlight.target)
-  headlight.position.set(6,5,0);headlight.target.position.set(28,0,0)
+  // Hiding the body from its reflection must not remove a light. Changing
+  // the number of lights would recompile every PBR program for the cube.
+  const lamps=new T.Group(),headlight=new T.SpotLight(0xe1efff,0,49,.37,.67,1.82)
+  lamps.add(headlight,headlight.target)
+  scene.add(lamps)
+  headlight.target.position.set(15,.12,0)
   const patrol=person(true),patrolShadow=shade.clone()
-  patrol.scale.setScalar(1.22)
+  patrolShadow.material=contactShadow()
+  patrol.scale.setScalar(.234)
   scene.add(patrol,patrolShadow)
-  let lastStop,stopTime=0,prevSpeed=0,lastMetres=0,firstPerson=false
+  shade.layers.set(1);patrolShadow.layers.set(1)
+  interior.traverse(m=>m.layers.set(1))
+  const lightCity=sunlight(scene,renderer)
+  let lastStop,stopTime=0,lastRoll=0,lastDrive=null,firstPerson=false
   let last=0,yaw=null,tilt=0,focus=null,orbit=0,centre=null,near=[],scale=1,camOffset=0,zoom=1,drag
-  let opening=false,recent=0,budget=cpu?515000:2000000,frames=0
+  let maxBudget=cpu?515000:tiers[quality.value].pixels
+  let opening=false,recent=0,budget=maxBudget,frames=0,stable=0
   const orbitAt=p=>{focus=p;orbit=0;camOffset=0;zoom=1;yaw=null;opening=false}
   function projection(){
     const portrait=innerWidth<innerHeight
     camera.aspect=innerWidth/innerHeight
-    camera.fov=firstPerson?(portrait?84:73):portrait?68:57
-    camera.near=firstPerson?.16:.65
+    camera.fov=firstPerson?(portrait?84:71):portrait?66:55
+    camera.near=firstPerson?.07:.21
     camera.updateProjectionMatrix()
   }
   function resize(){
     const w=innerWidth,h=innerHeight
     projection()
-    scale=Math.min(devicePixelRatio,Math.sqrt(budget/(w*h)),1.75)
+    scale=Math.min(Math.max(devicePixelRatio,tiers[quality.value].scale),Math.sqrt(budget/(w*h)),2)
     renderer.setPixelRatio(scale);renderer.setSize(w,h)
   }
   resize()
@@ -218,13 +238,19 @@ export async function makeView(canvas,report){
   canvas.onlostpointercapture=()=>{drag=null}
   canvas.onwheel=e=>{zoom=clamp(zoom+e.deltaY*.001,.69,2)}
   function draw(s,t,moving,d){
-    if(t>last&&t-last<1){
+    if(t>last&&t-last<.25&&quality.value!==3){
       recent+=(t-last)
-      if(++frames===36){
-        if(recent/frames>.042&&budget>405000){
-          budget=Math.max(400000,budget*.64)
-          resize()
+      if(++frames===60){
+        // Recover resolution slowly after a heavy intersection or a tour.
+        const mean=recent/frames
+        stable=mean<.021?stable+1:0
+        const old=budget
+        if(mean>.0215)budget=Math.max(cpu?400000:maxBudget*.5,Math.min(canvas.width*canvas.height,budget)*.8)
+        else if(stable>=5&&budget<maxBudget){
+          budget=Math.min(maxBudget,budget*1.24)
+          stable=0
         }
+        if(budget!==old)resize()
         frames=recent=0
       }
     }
@@ -237,12 +263,10 @@ export async function makeView(canvas,report){
     }
     night.value=clamp((s.minute-1050)/148,0,1)
     const cloudy=s.weather!=='晴',evening=clamp(1-Math.abs(s.minute-1060)/120,0,1)
-    scene.fog.density=focus?.00066:s.weather==='雨'?.00138:.00087
-    ambient.intensity=(cloudy?1.64:1.47)-night.value*.96
-    sun.intensity=(cloudy?.95:2.32)*(1-night.value*.95)
-    sun.color.set(0xffefd8).lerp(new T.Color(0xff945a),evening)
-    headlight.intensity=night.value*355
+    scene.fog.density=focus?.00067:s.weather==='雨'?.00395:cloudy?.00225:.00157
+    headlight.intensity=focus?0:(night.value+(cloudy?.16:0))*220
     const pose=playerPose(s),a=pose.angle
+    const car=s.vehicle===2,followPitch=car?.185:.214
     const follow=s.camera!=='sky'
     const first=s.camera==='first'&&!focus&&!s.stop
     if(first!==firstPerson){
@@ -255,12 +279,12 @@ export async function makeView(canvas,report){
         // Frame Leifeng Pagoda on the first ride, including on narrow phones.
         opening=true
         const short=camera.aspect<.92&&innerHeight<710
-        camOffset=short?-.486:camera.aspect<.92?-.536:-.12
-        tilt=short?-.36:camera.aspect<.92?-.25:-.134
+        camOffset=short?-.486:camera.aspect<.92?-.536:-.155
+        tilt=(short?-.32:camera.aspect<.92?-.226:-.22)+.243-followPitch
       }
     }
     if(first)yaw=a
-    else if(!moving||d?.auto||d?.forward||s.vehicle===2)yaw+=deltaAngle(yaw,a)*Math.min(1,dt*5.5)
+    else if(!moving||d?.auto||d?.forward||s.free||s.vehicle===2)yaw+=deltaAngle(yaw,a)*Math.min(1,dt*5.5)
     if((opening||d?.auto||first&&!drag)&&moving){
       camOffset*=Math.exp(-dt*4.4);tilt*=Math.exp(-dt*4.4)
       if(Math.abs(camOffset)<.002)opening=false
@@ -269,20 +293,26 @@ export async function makeView(canvas,report){
     const heading=yaw+camOffset
     if(d)d.yaw=(first?a:heading)+Math.PI/2
     const x=pose.x,z=pose.y
-    character.position.set(x,.27+(moving&&!first?.07*Math.sin(t*32):0),z)
+    character.position.set(x,.148,z)
+    character.visible=shade.visible=!focus
     character.rotation.y=-a
+    lamps.position.copy(character.position)
+    lamps.rotation.y=-a
     const current=s.vehicle===2?(rides[carBody(s)]||models[2]):models[s.vehicle+(s.helmet?0:3)]
-    const travel=Math.max(0,(d?.travel??0)-lastMetres)
-    const speed=d?.velocity||0,curvature=pose.curvature||0
-    current.userData.animate?.(speed,speed<prevSpeed-.25||d?.stopped,travel,curvature)
-    lastMetres=d?.travel??0;prevSpeed=speed
-    const car=s.vehicle===2
+    const roll=d?.roll??0,travel=d&&lastDrive===d?roll-lastRoll:0
+    const speed=d?.velocity||0,curvature=(s.free?d?.curvature:pose.curvature)||0
+    const braking=d?.braking||d?.stopped||Math.abs(speed)<.1
+    current.userData.animate?.(speed,braking,travel,curvature,dt)
+    lastDrive=d;lastRoll=roll
     interior.visible=first&&car
-    if(interior.visible)interior.userData.steer(curvature,d?.kmh??0)
+    if(interior.visible)interior.userData.steer(curvature,d?.kmh??0,speed<0,s)
     models.forEach(m=>m.visible=m===current&&!interior.visible)
     if(current.userData.rider)current.userData.rider.visible=!first
-    headlight.position.set(car?6:2.41,car?5:4.03,0)
-    shade.position.set(x+.58,.32,z-.62);shade.scale.set(car?7:3.88,car?3.9:s.vehicle===1?1.88:1.455,1);shade.rotation.z=-a
+    const spec=playerChassis(s)
+    headlight.position.set(spec.half,car?.88:1.17,0)
+    shade.position.set(x,.18,z)
+    shade.scale.set(spec.half*1.34,spec.width*1.66,1)
+    shade.rotation.z=-a
     if(s.stop!==lastStop){
       lastStop=s.stop;stopTime=t
     }
@@ -291,19 +321,19 @@ export async function makeView(canvas,report){
       const tall=camera.aspect<1.11
       const faceX=Math.cos(a),faceZ=Math.sin(a)
       const walk=(s.stop.step===0?Math.max(0,1-(t-stopTime)/1.1):0)
-      const behind=7+(s.vehicle===2?3:0)+walk*5,side=3+walk*6
-      patrol.position.set(x+faceX*behind-faceZ*side,.29+Math.sin(walk*23)*.14,z+faceZ*behind+faceX*side)
+      const behind=spec.half+1+walk*1.6,side=spec.width+.43+walk*1.8
+      patrol.position.set(x+faceX*behind-faceZ*side,.19+Math.sin(walk*23)*.036,z+faceZ*behind+faceX*side)
       patrol.rotation.y=-a-Math.PI-.55
-      patrolShadow.position.set(patrol.position.x+1,.31,patrol.position.z-1)
-      patrolShadow.scale.set(3.2,2.1,1)
+      patrolShadow.position.set(patrol.position.x,.228,patrol.position.z)
+      patrolShadow.scale.set(.58,.46,1)
       character.rotation.y=-a
       const w=innerWidth,h=innerHeight
       camera.setViewOffset(w,h,tall?0:Math.min(258,w*.24),tall?h*.26:0,w,h)
-      const r=(tall?Math.max(23,13/camera.aspect):22)+(s.vehicle===2?7:0)
+      const r=(tall?Math.max(6.2,3.9/camera.aspect):6.2)+(car?2:0)
       const sideAngle=a+Math.PI*.5+.23
-      const cx=x+faceX*2.2,cz=z+faceZ*2.2
-      camera.position.set(cx+Math.cos(sideAngle)*r,10.6,cz+Math.sin(sideAngle)*r)
-      camera.lookAt(cx,4.8,cz)
+      const cx=x+faceX*.68,cz=z+faceZ*.68
+      camera.position.set(cx+Math.cos(sideAngle)*r,2.66,cz+Math.sin(sideAngle)*r)
+      camera.lookAt(cx,1.23,cz)
     }else if(focus){
       orbit+=dt*.12
       const item=icons.find(v=>v.p===focus)
@@ -313,55 +343,47 @@ export async function makeView(canvas,report){
       camera.position.set(x+Math.sin(orbit+start)*r,item.height*.8+r*item.pitch,z+Math.cos(orbit+start)*r)
       camera.lookAt(x,item.height*.46,z)
     }else if(first){
-      const [forward,height,side]=car?[.13,4.88,-1.23]:s.vehicle===1?[1.46,5.36,0]:[.02,5.95,0]
+      const [forward,height,side]=car?[.04,1.38,-.32]:s.vehicle===1?[.48,1.84,0]:[.065,1.80,0]
       const eye=camera.position
       eye.set(x+forward*Math.cos(a)-side*Math.sin(a),height,z+forward*Math.sin(a)+side*Math.cos(a))
       camera.lookAt(eye.x+Math.cos(heading),height-Math.tan((car?.075:.205)+tilt),eye.z+Math.sin(heading))
     }else{
-      const distance=(follow?(car?49:44):226)*zoom
-      const pitch=follow?.35+tilt:.96
+      const distance=(follow?(car?8.35:6.55):98)*zoom
+      const pitch=follow?followPitch+tilt:.96
       const f=distance*Math.cos(pitch)
-      camera.position.set(x-Math.cos(heading)*f,(car?6:4.8)+distance*Math.sin(pitch),z-Math.sin(heading)*f)
-      const lead=follow?34:15
-      camera.lookAt(x+Math.cos(heading)*lead,3,z+Math.sin(heading)*lead)
+      camera.position.set(x-Math.cos(heading)*f,(car?1.55:1.45)+distance*Math.sin(pitch),z-Math.sin(heading)*f)
+      const lead=follow?7.4:9
+      camera.lookAt(x+Math.cos(heading)*lead,.65,z+Math.sin(heading)*lead)
     }
     if(!s.stop&&camera.view?.enabled)camera.clearViewOffset()
     const sightLine=scene.userData.sightLine
     if(focus){
       const info=icons.find(v=>v.p===focus)
       sightLine.value.set(focus.site.x,info.height*.39,focus.site.y,Math.min(75,info.width*.32))
-    }else sightLine.value.set(x,5,z,s.stop?10:4.5)
+    }else sightLine.value.set(x,1.45,z,s.stop?2.65:1.12)
+    scene.userData.evening.value=evening
+    scene.userData.sunPower.value=cloudy?0:1-night.value
     weather(camera,s,t,dt,night.value,evening)
     camera.updateMatrixWorld()
     // Skip distant groups before submitting their geometry to the GPU.
     const anchor=focus?.site||p
-    // Snap the shadow camera to a world-space grid. Static geometry remains
-    // stable while panning, and only the nearby blocks need a depth pass.
-    const ax=Math.round(anchor.x/10)*10,az=Math.round(anchor.y/10)*10
-    if(lightX!==ax||lightZ!==az||t-shadowTime>(cpu?.25:.065)){
-      lightX=ax;lightZ=az;shadowTime=t
-      sun.target.position.set(ax,0,az)
-      sun.position.set(ax-700,1000,az+360)
-      sun.shadow.needsUpdate=true
-    }
-    for(const cell of cells){
-      const {center,radius}=cell.boundingSphere
-      const range=cell.userData.range*(cpu?.52:1)+Math.min(radius,cpu?280:415)+(focus?240:0)
-      cell.visible=(center.x-anchor.x)**2+(center.z-anchor.y)**2<range*range
-    }
+    lightCity(anchor,t,!!focus,night.value,evening,s.weather)
+    activate(anchor,!!focus)
+    scene.userData.updateBlocks?.(anchor)
+    scene.userData.updateTrees?.(camera)
     const reading=destination(s)
     for(const {model,sign,p:spot} of shops){
       const loc=model.position
       const ox=camera.position.x-x,oz=camera.position.z-z
       const closest=clamp(((loc.x-x)*ox+(loc.z-z)*oz)/(ox*ox+oz*oz),0,1)
-      const covered=closest>.01&&closest*camera.position.y<30&&Math.hypot(loc.x-x-ox*closest,loc.z-z-oz*closest)<24
+      const covered=closest>.01&&closest*camera.position.y<11&&Math.hypot(loc.x-x-ox*closest,loc.z-z-oz*closest)<9.2
       model.visible=!covered&&dist(spot,focus?.site||p)<(cpu?650:1200)
       sign.visible=model.visible&&!focus&&!s.stop&&dist(p,spot)<285&&dist(p,spot)>58&&spot!==reading
       if(sign.visible){
         const at=sign.position.clone().project(camera)
         sign.visible=at.z<1&&Math.abs(at.x)<.77&&Math.abs(at.y)<.87
         // Cap the screen size when passing under a sign on a narrow phone.
-        const size=Math.min(5.8,dist(p,spot)*Math.min(camera.aspect,1)*.076)
+        const size=Math.min(3.85,dist(p,spot)*Math.min(camera.aspect,1)*.076)
         sign.scale.set(size*(spot.name.length+1)*.8,size,1)
       }
     }
@@ -376,10 +398,22 @@ export async function makeView(canvas,report){
     }
     npc(s,!!focus)
     board(s,!!focus||!!s.stop)
-    if(!focus)street(s,t,near)
-    glow(camera,s,near,night.value,focus||s.stop)
+    street(s,t,near,!!focus)
+    glow(camera,s,near,night.value,focus||s.stop,braking)
     nav(s,t,focus,d)
-    renderer.render(scene,camera)
+    // Prioritise the road while driving in rain. On dry streets only pay
+    // for a reflection when water is near the camera or in the view ahead.
+    const lake=focus||wet(x,z)||wet(x+Math.cos(heading)*45,z+Math.sin(heading)*45)||
+      wet(x+Math.cos(heading-.65)*95,z+Math.sin(heading-.65)*95)||
+      wet(x+Math.cos(heading+.65)*95,z+Math.sin(heading+.65)*95)
+    mirror(s.stop?null:!focus&&s.weather==='雨'?.15:lake?-.94:null,character,t,!!focus)
+    render(speed,focus?Math.hypot(camera.position.x-anchor.x,camera.position.z-anchor.y):0)
   }
-  return {draw,resize,orbitAt,reset(){orbitAt(null);tilt=0},is3D:true}
+  function setQuality(level){
+    if(!prefs.set(level))return
+    budget=maxBudget=tiers[level].pixels
+    frames=recent=stable=0
+    resize()
+  }
+  return {draw,resize,orbitAt,quality:cpu?null:quality,setQuality,reset(){orbitAt(null);tilt=0},is3D:true}
 }

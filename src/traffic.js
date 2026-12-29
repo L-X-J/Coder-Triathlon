@@ -24,7 +24,7 @@ function deduct(s,points){
       if(cost)change(s,{money:-cost,label:'停运前'+costName(s,2)})
       releaseOrder(s)
     }
-    Object.assign(s,{vehicle:1,wrong:false,wrongMetres:0,redEntry:null,turn:null,lateral:null,pass:null,lane:1,finedNode:null})
+    Object.assign(s,{vehicle:1,free:null,wrong:false,wrongMetres:0,redEntry:null,turn:null,lateral:null,pass:null,lane:1,finedNode:null})
     placeVehicle(s)
     dispatch(s)
   }

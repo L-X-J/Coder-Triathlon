@@ -1,0 +1,14 @@
+杭州铁人三项 · 行道树
+
+Plane Tree v1, tevy, CC0 1.0
+https://tevy.dev/models/plane-tree
+https://creativecommons.org/publicdomain/zero/1.0/
+
+LOD0 https://tevy.dev/models/plane-tree/v1/lod0.glb
+SHA-256 c32b9fe0ec875a7adaca31fb5e0b5a7a7afb042d5518515c6de5813c7459f2cc
+LOD2 https://tevy.dev/models/plane-tree/v1/lod2.glb
+SHA-256 76001c5667fb27e2e3da3d9b512ab33a2108dd67bb98231ec69f55f069158da2
+
+使用 artwork/plane-tree.mjs 离线解码两级模型，按材质合并树干和树枝。
+保留顶点遮蔽与风动权重，将共用的颜色和法线图转为本地 WebP。
+生成文件位于 src/scene/materials/plane_*，构建时按内容哈希发布。

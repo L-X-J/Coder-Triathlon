@@ -1,0 +1,36 @@
+杭州铁人三项 · 街景材质
+
+以下素材来自 Poly Haven，按照 CC0 1.0 提供。
+https://polyhaven.com/license
+https://creativecommons.org/publicdomain/zero/1.0/
+
+源文件位于 src/scene/materials/。漫反射、OpenGL 法线、ARM（环境遮蔽、粗糙度、金属度）及位移高度图
+由 1K 原图转为 WebP。1K HDR 全景用于 PMREM 间接光和反射回退。构建时会给文件名加上哈希。
+
+aerial_asphalt_01_diff.webp
+  Aerial Asphalt 01 — Rob Tuytel
+  https://polyhaven.com/a/aerial_asphalt_01
+
+asphalt_04_diff.webp, asphalt_04_nor_gl.webp, asphalt_04_arm.webp, asphalt_04_disp.webp
+  Asphalt 04 — Sergej Majboroda (摄影), Jenelle van Heerden (处理)
+  https://polyhaven.com/a/asphalt_04
+
+bark_platanus_diff.webp
+  Bark Platanus — Dimitrios Savva
+  https://polyhaven.com/a/bark_platanus
+
+concrete_diff.webp
+  Concrete — Rob Tuytel
+  https://polyhaven.com/a/concrete
+
+concrete_pavement_02_diff.webp, concrete_pavement_02_arm.webp, concrete_pavement_02_nor_gl.webp
+  Concrete Pavement 02 — Charlotte Baglioni
+  https://polyhaven.com/a/concrete_pavement_02
+
+leafy_grass_diff.webp
+  Leafy Grass — Charlotte Baglioni
+  https://polyhaven.com/a/leafy_grass
+
+wide_street_02_1k.hdr
+  Wide Street 02 — Sergej Majboroda
+  https://polyhaven.com/a/wide_street_02

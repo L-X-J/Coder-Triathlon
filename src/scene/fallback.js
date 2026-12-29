@@ -1,4 +1,4 @@
-import {hasArrow} from '../signals.js'
+import {hasArrow,signalPost} from '../signals.js'
 import {roadMap} from '../map.js'
 import frontages from './fronts.json' with {type:'json'}
 import {places,blocks,dist,roads,signaled,light,signalClock,along} from '../world.js'
@@ -30,18 +30,23 @@ function streets(c,s,k){
     line(e,dir,divider,.62,'#f4ecd8',until,stop)
     line(e,dir,13,25,'#f4ecd8',stop-.56,stop+.56)
     for(let y=-23;y<24;y+=3.5)line(e,dir,y,1.6,'#bdbfc0',stop+4,stop+10)
-    if(signaled(n)){
-      const lamp=pointAt(e,dir,stop+7,27)
-      c.beginPath();c.arc(lamp.x,lamp.y,3.7,0,Math.PI*2)
-      c.fillStyle=light(n,signalClock(s)).h===e.h?'#50ff8b':'#ff4942';c.fill()
-      c.strokeStyle='#132338';c.lineWidth=1;c.stroke()
-      if(s.vehicle===2&&hasArrow(n,e)){
-        c.save();c.translate(lamp.x,lamp.y);c.rotate(Math.atan2(e.dy*dir,e.dx*dir)+Math.PI/2)
-        c.font='bold 10px sans-serif';c.lineWidth=2.6
-        c.strokeText('➜',4,3.3);c.fillText('➜',4,3.3)
-        c.restore()
-      }
+  }
+  // Paint signals last so the opposite crosswalk cannot cover them.
+  for(const e of near)for(const dir of [-1,1]){
+    const n=incoming(e,dir)
+    if(!signaled(n))continue
+    const {x,y,angle,reach}=signalPost(n,e)
+    c.save();c.translate(x,y);c.rotate(angle+Math.PI/2)
+    c.strokeStyle='#132338';c.lineWidth=1
+    c.beginPath();c.moveTo(0,0);c.lineTo(-reach,0);c.stroke()
+    c.translate(-reach,0)
+    c.beginPath();c.arc(0,0,3.7,0,Math.PI*2)
+    c.fillStyle=light(n,signalClock(s)).h===e.h?'#50ff8b':'#ff4942';c.fill();c.stroke()
+    if(s.vehicle===2&&hasArrow(n,e)){
+      c.font='bold 10px sans-serif';c.lineWidth=2.6
+      c.strokeText('➜',4,3.3);c.fillText('➜',4,3.3)
     }
+    c.restore()
   }
 }
 function vehicle(c,p,bike,color,braking,main=false,helmet=true,parcel=false){

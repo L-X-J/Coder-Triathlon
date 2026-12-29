@@ -1,8 +1,8 @@
 import * as T from 'three'
 import {dist,roads,nodes,clamp,signalClock,nearest,along,signaled,light,police,home} from './world.js'
-import {hold,playerPose,curbPoint,curbRadius} from './lanes.js'
+import {playerPose,curbPoint,curbRadius} from './lanes.js'
 import {laneGuide,travelLine} from './navigator.js'
-import {hasArrow} from './signals.js'
+import {hasArrow,signalPost} from './signals.js'
 import {arrived} from './simulation.js'
 import {laneBoard,makeSignals} from './scene/signs.js'
 import {traffic} from './scene/vehicles.js'
@@ -41,14 +41,11 @@ function makeRoadside(scene){
       }
       for(const e of n.edges){
         if(i===signals.length)break
-        const sign=n===e.a?1:-1
-        const where=hold(n,e)-16
-        const loc=along(e,sign>0?where:e.length-where,-sign*27.6)
+        const loc=signalPost(n,e)
         const {group,update}=signals[i++]
         group.visible=!s.stop||dist(loc,p)>53
-        group.position.set(loc.x,.2,loc.y)
         const go=e.h===phase.h
-        update(go,s.vehicle===2&&hasArrow(n,e),-sign,e)
+        update(go,s.vehicle===2&&hasArrow(n,e),loc)
       }
     }
     for(const e of near){

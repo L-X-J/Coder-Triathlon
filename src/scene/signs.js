@@ -76,27 +76,32 @@ function signalTextures(arrow,go){
   map.colorSpace=T.SRGBColorSpace
   return new T.MeshBasicMaterial({map,transparent:true,alphaTest:.3})
 }
-// Keep the gantry over the approach and its arrow facing that stream.
+// Face the incoming stream even when the opposite curb is at an angle.
 export function makeSignals(scene){
   const lights=[signalTextures(false,false),signalTextures(false,true),signalTextures(true,false),signalTextures(true,true)]
   const geo=new T.PlaneGeometry(1,1)
   const post=new T.Group()
   box(post,0x435160,0,8.25,0,.58,16.51,.58)
   box(post,0x213644,0,1.42,0,1.02,2.84,1.02)
-  box(post,0x3b4a56,-7.62,16.43,0,15.86,.55,.61)
-  box(post,0x34414b,-10.5,15.83,0,.42,2,.34)
   const pole=bake(post)
   return Array.from({length:36},()=>{
     const group=new T.Group()
     group.add(pole.clone())
+    const arm=box(group,0x3b4a56,0,16.43,0,1,.55,.61)
+    const back=box(group,0x34414b,0,14.85,0,1,3.42,.8)
     const face=new T.Mesh(geo,lights[0])
-    face.position.set(-10.5,14.85,.46)
+    face.position.set(0,14.85,.46)
     group.add(face)
     scene.add(group)
-    return {group,update(go,arrow,dir,e){
+    return {group,update(go,arrow,{x,y,angle,reach}){
+      group.position.set(x,.2,y)
+      group.rotation.y=-angle-Math.PI/2
+      arm.position.x=-reach/2
+      arm.scale.x=Math.abs(reach)+.62
+      back.position.x=face.position.x=-reach
       face.material=lights[(arrow?2:0)+Number(go)]
       face.scale.set(arrow?12.74:9.2,3.6,1)
-      group.rotation.y=Math.atan2(-dir*e.dx,-dir*e.dy)
+      back.scale.x=face.scale.x-.2
     }}
   })
 }
